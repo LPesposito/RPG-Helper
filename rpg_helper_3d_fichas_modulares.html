@@ -1,0 +1,2938 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>RPG Helper 3D — Dados & Fichas Modulares</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js & Cannon.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js"></script>
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <!-- Google Fonts: Inter & Cinzel -->
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #090d16;
+      font-family: 'Inter', sans-serif;
+      color: #f8fafc;
+    }
+
+    .font-rpg {
+      font-family: 'Cinzel', serif;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Painéis translúcidos (Glassmorphism) */
+    .glass-panel {
+      background: rgba(13, 19, 33, 0.86);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      box-shadow: 0 12px 35px -5px rgba(0, 0, 0, 0.65);
+    }
+
+    /* Barra de rolagem customizada */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.45);
+      border-radius: 9999px;
+    }
+
+    /* Botões de seleção de dado */
+    .dice-btn {
+      transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .dice-btn:active {
+      transform: scale(0.93);
+    }
+    .dice-btn.active {
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      color: #0f172a;
+      border-color: #fde68a;
+      box-shadow: 0 0 16px rgba(245, 158, 11, 0.42);
+      font-weight: 800;
+    }
+
+    /* Botão principal de rolar */
+    .roll-btn {
+      background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+      box-shadow: 0 6px 22px rgba(220, 38, 38, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      transition: all 0.18s ease;
+    }
+    .roll-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 28px rgba(239, 68, 68, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+    .roll-btn:active:not(:disabled) {
+      transform: translateY(1px) scale(0.97);
+    }
+    .roll-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* Paleta de cores */
+    .swatch-btn.active {
+      transform: scale(1.16);
+      box-shadow: 0 0 0 2px #0f172a, 0 0 0 4px #f8fafc;
+    }
+
+    #custom-color-input {
+      -webkit-appearance: none;
+      -moz-appearance: none;
+      appearance: none;
+      background-color: transparent;
+      border: none;
+      cursor: pointer;
+    }
+    #custom-color-input::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+    #custom-color-input::-webkit-color-swatch {
+      border-radius: 9999px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+    }
+
+    /* Botões de modo (Normal / Vantagem / Desvantagem) */
+    .mode-btn {
+      transition: all 0.18s ease;
+    }
+    .mode-btn.active-normal {
+      background-color: rgba(51, 65, 85, 0.95);
+      color: #f8fafc;
+      border-color: rgba(148, 163, 184, 0.45);
+    }
+    .mode-btn.active-adv {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(5, 150, 105, 0.45));
+      color: #6ee7b7;
+      border-color: rgba(52, 211, 153, 0.65);
+    }
+    .mode-btn.active-dis {
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.28), rgba(225, 29, 72, 0.45));
+      color: #fda4af;
+      border-color: rgba(251, 113, 133, 0.65);
+    }
+
+    /* Recolhimento da barra inferior */
+    #bottom-dock-wrapper {
+      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #bottom-dock-wrapper.dock-collapsed {
+      transform: translateY(calc(100% - 34px));
+    }
+
+    /* Animação do banner de resultado */
+    @keyframes popIn {
+      0% { transform: scale(0.75); opacity: 0; }
+      70% { transform: scale(1.06); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .pop-in {
+      animation: popIn 0.32s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+  </style>
+</head>
+<body class="select-none">
+
+  <!-- Container do Canvas 3D -->
+  <div id="canvas-container"></div>
+
+  <!-- Notificação Flutuante (Toast) -->
+  <div id="toast-box" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-300 w-[92%] max-w-sm">
+    <div class="glass-panel px-4 py-2.5 rounded-full text-xs sm:text-sm font-medium text-amber-200 border border-amber-500/30 flex items-center justify-center gap-2 shadow-xl text-center">
+      <i class="fa-solid fa-dice-d20 text-amber-400 shrink-0"></i>
+      <span id="toast-msg" class="truncate">Pronto para rolar!</span>
+    </div>
+  </div>
+
+  <!-- Barra de Navegação Superior Global -->
+  <header class="fixed top-0 left-0 right-0 z-30 p-2 sm:p-3 pointer-events-none">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-2 pointer-events-auto">
+      <!-- Marca -->
+      <div class="glass-panel px-3 py-1.5 sm:px-4 sm:py-2 rounded-2xl flex items-center gap-2.5 shrink-0">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-500 to-red-600 flex items-center justify-center shadow-lg">
+          <i class="fa-solid fa-dice-d20 text-slate-950 text-base"></i>
+        </div>
+        <div class="hidden sm:block">
+          <h1 class="font-rpg text-xs sm:text-base font-bold tracking-wider text-amber-100 leading-none">RPG HELPER</h1>
+          <p class="text-[9px] sm:text-[10px] text-slate-400 mt-0.5 leading-none">Mesa 3D & Fichas</p>
+        </div>
+      </div>
+
+      <!-- Alternador de Telas (Mesa 3D vs Fichas) -->
+      <nav class="glass-panel p-1 rounded-2xl flex items-center gap-1 shadow-xl">
+        <button id="nav-tab-table" class="px-3.5 py-1.5 sm:px-5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all bg-amber-500 text-slate-950 shadow-md">
+          <i class="fa-solid fa-dice-d20"></i>
+          <span>Mesa 3D</span>
+        </button>
+        <button id="nav-tab-sheets" class="px-3.5 py-1.5 sm:px-5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all text-slate-300 hover:text-white hover:bg-slate-800/70">
+          <i class="fa-solid fa-scroll"></i>
+          <span>Fichas</span>
+          <span id="nav-sheet-badge" class="hidden md:inline-block text-[10px] px-1.5 py-0.5 rounded-md bg-slate-800 text-amber-300 font-semibold max-w-[95px] truncate">Agente</span>
+        </button>
+      </nav>
+
+      <!-- Ações Rápidas da Mesa (Visíveis apenas na aba Mesa 3D) -->
+      <div id="table-top-actions" class="flex items-center gap-1.5">
+        <button id="btn-toggle-tray-shape" title="Alternar formato da mesa (Retangular / Octogonal)" class="glass-panel hover:bg-slate-800/90 active:scale-95 text-slate-200 px-2.5 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-draw-polygon text-amber-400"></i>
+          <span id="tray-shape-label" class="hidden sm:inline">Retangular</span>
+        </button>
+        <button id="btn-reset-cam" title="Centralizar Câmera" class="glass-panel hover:bg-slate-800/90 active:scale-95 text-slate-200 px-2.5 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-video text-amber-400"></i>
+          <span class="hidden md:inline">Câmera</span>
+        </button>
+        <button id="btn-toggle-history" title="Histórico de Rolagens" class="glass-panel hover:bg-slate-800/90 active:scale-95 text-slate-200 px-2.5 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 transition relative">
+          <i class="fa-solid fa-clock-rotate-left text-amber-400"></i>
+          <span class="hidden md:inline">Histórico</span>
+          <span id="history-badge" class="hidden bg-red-600 text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== TELA 1: MESA 3D ==================== -->
+  <div id="view-table">
+    <!-- Banner Flutuante de Resultado -->
+    <div id="result-overlay" class="fixed top-16 sm:top-20 left-1/2 -translate-x-1/2 z-20 pointer-events-none hidden w-[92%] max-w-md">
+      <div class="glass-panel px-4 py-2.5 sm:px-6 sm:py-3 rounded-2xl text-center border border-amber-500/35 shadow-2xl pop-in pointer-events-auto">
+        <div class="flex items-center justify-center gap-2 mb-0.5">
+          <span id="result-formula" class="text-[10px] sm:text-xs uppercase tracking-widest text-amber-400 font-bold">1d20</span>
+          <span id="result-mode-tag" class="hidden text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full font-bold"></span>
+        </div>
+        <div id="result-total" class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight leading-none my-1">20</div>
+        <div id="result-breakdown" class="flex flex-wrap items-center justify-center gap-1.5 mt-1.5 text-xs text-slate-300"></div>
+      </div>
+    </div>
+
+    <!-- Gaveta Lateral de Histórico -->
+    <aside id="history-drawer" class="fixed top-16 sm:top-20 right-2 sm:right-4 z-30 w-72 sm:w-80 max-h-[55vh] glass-panel rounded-2xl p-4 hidden flex-col">
+      <div class="flex items-center justify-between border-b border-slate-700/60 pb-2.5 mb-2.5">
+        <h2 class="text-xs sm:text-sm font-bold text-amber-200 flex items-center gap-2">
+          <i class="fa-solid fa-scroll text-amber-400"></i> Histórico da Mesa
+        </h2>
+        <div class="flex items-center gap-2">
+          <button id="btn-clear-history" class="text-[11px] text-slate-400 hover:text-red-400 transition">Limpar</button>
+          <button id="btn-close-history" class="text-slate-400 hover:text-white p-1">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+      <div id="history-list" class="overflow-y-auto space-y-2 pr-1 flex-1 text-xs">
+        <p class="text-slate-500 text-center py-6">Nenhuma rolagem feita ainda.</p>
+      </div>
+    </aside>
+
+    <!-- Painel Inferior Retrátil de Controles de Rolagem -->
+    <footer id="bottom-dock-wrapper" class="fixed bottom-0 left-0 right-0 z-20 px-2 pb-2 sm:px-4 sm:pb-4 pointer-events-none flex flex-col items-center">
+      <!-- Alça para Recolher/Expandir UI -->
+      <div class="pointer-events-auto mb-1.5 flex items-center gap-2">
+        <button id="btn-toggle-dock" class="glass-panel hover:bg-slate-800/95 active:scale-95 text-slate-200 px-3.5 py-1 rounded-full text-[11px] font-semibold border border-slate-600/40 flex items-center gap-1.5 shadow-lg transition">
+          <i id="dock-chevron" class="fa-solid fa-chevron-down text-amber-400 text-[10px] transition-transform duration-300"></i>
+          <span id="dock-toggle-label">Ver Mesa</span>
+        </button>
+
+        <button id="btn-auto-hide-toggle" title="Ocultar controles automaticamente enquanto os dados rolam" class="glass-panel hover:bg-slate-800/95 active:scale-95 px-2.5 py-1 rounded-full text-[11px] font-medium border border-amber-500/40 text-amber-300 flex items-center gap-1.5 shadow-lg transition">
+          <i id="auto-hide-icon" class="fa-solid fa-eye-slash text-[10px]"></i>
+          <span class="hidden sm:inline">Auto-ocultar</span>
+        </button>
+      </div>
+
+      <!-- Painel Principal -->
+      <div class="w-full max-w-4xl glass-panel rounded-3xl p-3 sm:p-4 pointer-events-auto">
+        <!-- Linha 1: Tipos de Dados -->
+        <div class="grid grid-cols-7 gap-1 sm:gap-2 mb-2.5 sm:mb-3">
+          <button data-die="d4" class="dice-btn py-2 sm:py-2.5 rounded-xl bg-slate-800/80 border border-slate-700/70 text-slate-200 flex flex-col items-center justify-center gap-0.5">
+            <span class="text-xs sm:text-sm font-bold">D4</span>
+            <span class="text-[9px] sm:text-[10px] opacity-70">4 faces</span>
+          </button>
+          <button data-die="d6" class="dice-btn py-2 sm:py-2.5 rounded-xl bg-slate-800/80 border border-slate-700/70 text-slate-200 flex flex-col items-center justify-center gap-0.5">
+            <span class="text-xs sm:text-sm font-bold">D6</span>
+            <span class="text-[9px] sm:text-[10px] opacity-70">6 faces</span>
+          </button>
+          <button data-die="d8" class="dice-btn py-2 sm:py-2.5 rounded-xl bg-slate-800/80 border border-slate-700/70 text-slate-200 flex flex-col items-center justify-center gap-0.5">
+            <span class="text-xs sm:text-sm font-bold">D8</span>
+            <span class="text-[9px] sm:text-[10px] opacity-70">8 faces</span>
+          </button>
+          <button data-die="d10" class="dice-btn py-2 sm:py-2.5 rounded-xl bg-slate-800/80 border border-slate-700/70 text-slate-200 flex flex-col items-center justify-center gap-0.5">
+            <span class="text-xs sm:text-sm font-bold">D10</span>
+            <span class="text-[9px] sm:text-[10px] opacity-70">10 faces</span>
+          </button>
+          <button data-die="d12" class="dice-btn py-2 sm:py-2.5 rounded-xl bg-slate-800/80 border border-slate-700/70 text-slate-200 flex flex-col items-center justify-center gap-0.5">
+            <span class="text-xs sm:text-sm font-bold">D12</span>
+            <span class="text-[9px] sm:text-[10px] opacity-70">12 faces</span>
+          </button>
+          <button data-die="d20" class="dice-btn active py-2 sm:py-2.5 rounded-xl bg-slate-800/80 border border-slate-700/70 text-slate-200 flex flex-col items-center justify-center gap-0.5">
+            <span class="text-xs sm:text-sm font-bold">D20</span>
+            <span class="text-[9px] sm:text-[10px] opacity-70">20 faces</span>
+          </button>
+          <button data-die="d100" class="dice-btn py-2 sm:py-2.5 rounded-xl bg-slate-800/80 border border-slate-700/70 text-slate-200 flex flex-col items-center justify-center gap-0.5">
+            <span class="text-xs sm:text-sm font-bold">D100</span>
+            <span class="text-[9px] sm:text-[10px] opacity-70">100%</span>
+          </button>
+        </div>
+
+        <!-- Linha 2: Modo (Normal / Vantagem / Desvantagem) e Modificador -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 sm:mb-3 pb-2.5 sm:pb-3 border-b border-slate-700/50">
+          <div class="flex items-center bg-slate-900/85 p-1 rounded-xl border border-slate-700/60 flex-1 min-w-[205px]">
+            <button data-mode="normal" class="mode-btn active-normal flex-1 py-1.5 px-2 rounded-lg text-[11px] sm:text-xs font-semibold border border-transparent text-center">
+              Normal
+            </button>
+            <button data-mode="advantage" class="mode-btn flex-1 py-1.5 px-2 rounded-lg text-[11px] sm:text-xs font-semibold text-slate-400 hover:text-emerald-300 border border-transparent text-center flex items-center justify-center gap-1">
+              <i class="fa-solid fa-angles-up text-[10px]"></i> Vantagem
+            </button>
+            <button data-mode="disadvantage" class="mode-btn flex-1 py-1.5 px-2 rounded-lg text-[11px] sm:text-xs font-semibold text-slate-400 hover:text-rose-300 border border-transparent text-center flex items-center justify-center gap-1">
+              <i class="fa-solid fa-angles-down text-[10px]"></i> Desvant.
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1.5 bg-slate-900/85 px-2.5 py-1 rounded-xl border border-slate-700/60">
+            <span class="text-[11px] text-slate-400 font-medium">Mod:</span>
+            <button id="btn-mod-minus" class="w-6 h-6 rounded-md bg-slate-800 hover:bg-slate-700 active:scale-90 flex items-center justify-center text-slate-200">
+              <i class="fa-solid fa-minus text-[10px]"></i>
+            </button>
+            <span id="mod-display" class="w-8 text-center font-bold text-xs sm:text-sm text-amber-300">+0</span>
+            <button id="btn-mod-plus" class="w-6 h-6 rounded-md bg-slate-800 hover:bg-slate-700 active:scale-90 flex items-center justify-center text-slate-200">
+              <i class="fa-solid fa-plus text-[10px]"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Linha 3: Quantidade, Cor dos Dados e Botão Rolar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+          <div id="qty-wrapper" class="flex items-center gap-1.5 bg-slate-900/85 px-2.5 py-1.5 rounded-2xl border border-slate-700/60 transition-opacity">
+            <span class="text-[11px] sm:text-xs text-slate-400 font-medium">Qtd:</span>
+            <button id="btn-qty-minus" class="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-90 flex items-center justify-center text-slate-200 transition">
+              <i class="fa-solid fa-minus text-xs"></i>
+            </button>
+            <span id="qty-display" class="w-6 text-center font-extrabold text-sm sm:text-base text-white">1</span>
+            <button id="btn-qty-plus" class="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-90 flex items-center justify-center text-slate-200 transition">
+              <i class="fa-solid fa-plus text-xs"></i>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1.5 sm:gap-2 bg-slate-900/85 px-2.5 py-1.5 rounded-2xl border border-slate-700/60">
+            <span class="text-[11px] text-slate-400 hidden md:inline">Cor:</span>
+            <button data-color="#dc2626" title="Rubi" class="swatch-btn active w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-red-600 transition"></button>
+            <button data-color="#2563eb" title="Safira" class="swatch-btn w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-blue-600 transition"></button>
+            <button data-color="#059669" title="Esmeralda" class="swatch-btn w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-emerald-600 transition"></button>
+            <button data-color="#7c3aed" title="Ametista" class="swatch-btn w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-violet-600 transition"></button>
+            <button data-color="#1e293b" title="Obsidiana" class="swatch-btn w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-slate-800 border border-slate-500 transition"></button>
+
+            <div class="relative flex items-center justify-center ml-0.5 pl-1.5 border-l border-slate-700/80" title="Escolher cor personalizada">
+              <input type="color" id="custom-color-input" value="#f59e0b" class="w-6 h-6 sm:w-7 sm:h-7 rounded-full cursor-pointer" />
+              <i class="fa-solid fa-palette text-[9px] text-white pointer-events-none absolute drop-shadow"></i>
+            </div>
+          </div>
+
+          <button id="btn-roll" class="roll-btn flex-1 min-w-[130px] py-2.5 sm:py-3 px-4 sm:px-6 rounded-2xl font-extrabold text-sm sm:text-base tracking-wide text-white flex items-center justify-center gap-2 uppercase">
+            <i class="fa-solid fa-dice text-base sm:text-lg"></i>
+            <span>Rolar <span id="roll-btn-label">1D20</span></span>
+          </button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==================== TELA 2: FICHAS MODULARES ==================== -->
+  <main id="view-sheets" class="fixed inset-0 z-20 pt-16 sm:pt-20 pb-6 px-2.5 sm:px-4 overflow-y-auto hidden bg-slate-950/92 backdrop-blur-md">
+    <div class="max-w-5xl mx-auto space-y-4 pb-16">
+
+      <!-- Barra de Seleção de Campanha e Personagem -->
+      <section class="glass-panel rounded-3xl p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 flex-1">
+          <!-- Seletor de Campanha -->
+          <div>
+            <label class="text-[10px] uppercase tracking-wider text-slate-400 font-bold block mb-1">
+              <i class="fa-solid fa-book-skull text-amber-400 mr-1"></i> Campanha
+            </label>
+            <div class="flex items-center gap-1.5">
+              <select id="select-campaign" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-white focus:outline-none focus:border-amber-500"></select>
+              <button id="btn-new-campaign" title="Nova Campanha" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700/80 shrink-0">
+                <i class="fa-solid fa-folder-plus text-xs"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Seletor de Personagem -->
+          <div>
+            <label class="text-[10px] uppercase tracking-wider text-slate-400 font-bold block mb-1">
+              <i class="fa-solid fa-user-shield text-emerald-400 mr-1"></i> Personagem / NPC
+            </label>
+            <div class="flex items-center gap-1.5">
+              <select id="select-character" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-white focus:outline-none focus:border-amber-500"></select>
+              <button id="btn-open-new-sheet-modal" title="Criar Nova Ficha" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1 shrink-0 shadow">
+                <i class="fa-solid fa-plus"></i>
+                <span>Ficha</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Utilitários da Ficha (Exportar, Importar, Excluir) -->
+        <div class="flex items-center justify-end gap-2 pt-2 md:pt-4 border-t md:border-t-0 border-slate-800">
+          <button id="btn-export-sheet" title="Exportar Ficha (JSON)" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700/70 flex items-center gap-1.5">
+            <i class="fa-solid fa-download text-amber-400"></i>
+            <span>Exportar</span>
+          </button>
+          <label title="Importar Ficha (JSON)" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700/70 flex items-center gap-1.5 cursor-pointer">
+            <i class="fa-solid fa-upload text-sky-400"></i>
+            <span>Importar</span>
+            <input type="file" id="input-import-sheet" accept=".json" class="hidden" />
+          </label>
+          <button id="btn-delete-sheet" title="Excluir Ficha Atual" class="p-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/80 text-rose-300 border border-rose-800/50">
+            <i class="fa-solid fa-trash-can text-xs"></i>
+          </button>
+        </div>
+      </section>
+
+      <!-- Container onde a Ficha Ativa é Renderizada -->
+      <div id="active-sheet-container" class="space-y-4"></div>
+
+    </div>
+  </main>
+
+  <!-- ==================== MODAL: CRIAR NOVA FICHA ==================== -->
+  <div id="modal-new-sheet" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="glass-panel w-full max-w-md rounded-3xl p-5 border border-slate-700/80 space-y-4 pop-in">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="font-rpg text-base sm:text-lg font-bold text-amber-200 flex items-center gap-2">
+          <i class="fa-solid fa-file-circle-plus text-amber-400"></i> Nova Ficha de Personagem
+        </h3>
+        <button id="btn-close-new-sheet-modal" class="text-slate-400 hover:text-white p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="text-xs font-semibold text-slate-300 block mb-1">Nome do Personagem / Criatura</label>
+          <input type="text" id="new-sheet-name" placeholder="Ex: Arthur Cervero, Zumbi de Sangue..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500" />
+        </div>
+
+        <div>
+          <label class="text-xs font-semibold text-slate-300 block mb-1.5">Escolha o Template do Sistema</label>
+          <div class="grid grid-cols-1 gap-2.5">
+            <label class="cursor-pointer block">
+              <input type="radio" name="sheet-template" value="ordem" checked class="peer hidden" />
+              <div class="p-3 rounded-2xl border border-slate-700 bg-slate-900/80 peer-checked:border-amber-500 peer-checked:bg-amber-500/10 transition flex items-start gap-3">
+                <div class="w-9 h-9 rounded-xl bg-purple-900/60 border border-purple-500/40 flex items-center justify-center text-purple-300 shrink-0 mt-0.5">
+                  <i class="fa-solid fa-eye"></i>
+                </div>
+                <div>
+                  <div class="text-sm font-bold text-white">Ordem Paranormal RPG</div>
+                  <p class="text-[11px] text-slate-400 leading-snug mt-0.5">Atributos (AGI, FOR, INT, PRE, VIG), barras de PV, SAN, PE e PD, lista completa de perícias com graus de treinamento e rituais/poderes.</p>
+                </div>
+              </div>
+            </label>
+
+            <label class="cursor-pointer block">
+              <input type="radio" name="sheet-template" value="generic" class="peer hidden" />
+              <div class="p-3 rounded-2xl border border-slate-700 bg-slate-900/80 peer-checked:border-amber-500 peer-checked:bg-amber-500/10 transition flex items-start gap-3">
+                <div class="w-9 h-9 rounded-xl bg-emerald-900/60 border border-emerald-500/40 flex items-center justify-center text-emerald-300 shrink-0 mt-0.5">
+                  <i class="fa-solid fa-cubes"></i>
+                </div>
+                <div>
+                  <div class="text-sm font-bold text-white">Sistema Livre / Modular</div>
+                  <p class="text-[11px] text-slate-400 leading-snug mt-0.5">Ficha em branco altamente personalizável para D&D, Tormenta, Call of Cthulhu ou sistemas próprios.</p>
+                </div>
+              </div>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button id="btn-cancel-new-sheet" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800">Cancelar</button>
+        <button id="btn-confirm-new-sheet" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-lg">Criar Ficha</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: NOVA CAMPANHA ==================== -->
+  <div id="modal-new-campaign" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="glass-panel w-full max-w-sm rounded-3xl p-5 border border-slate-700/80 space-y-4 pop-in">
+      <h3 class="font-rpg text-base font-bold text-amber-200 flex items-center gap-2">
+        <i class="fa-solid fa-folder-plus text-amber-400"></i> Nova Campanha
+      </h3>
+      <div>
+        <label class="text-xs font-semibold text-slate-300 block mb-1">Nome da Campanha</label>
+        <input type="text" id="new-campaign-name" placeholder="Ex: O Segredo na Ilha, Mesa de Sábado..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500" />
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button id="btn-cancel-campaign" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800">Cancelar</button>
+        <button id="btn-confirm-campaign" class="px-5 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950">Criar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADICIONAR / EDITAR MÓDULO ==================== -->
+  <div id="modal-add-module" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="glass-panel w-full max-w-md rounded-3xl p-5 border border-slate-700/80 space-y-4 pop-in">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <h3 id="modal-module-title" class="font-rpg text-base font-bold text-amber-200">Adicionar Item</h3>
+        <button id="btn-close-module-modal" class="text-slate-400 hover:text-white p-1">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="modal-module-body" class="space-y-3"></div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button id="btn-cancel-module" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800">Cancelar</button>
+        <button id="btn-confirm-module" class="px-5 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950">Adicionar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * RPG HELPER 3D — ARQUITETURA E DOCUMENTAÇÃO DO SISTEMA
+     * ============================================================================
+     * Este arquivo único está organizado em 11 módulos independentes para facilitar
+     * manutenção futura e adição de novos sistemas de RPG:
+     *
+     *  1. ESTADO GLOBAL & CONSTANTES (state, STORAGE_KEY, ORDEM_SKILLS_DEFAULT)
+     *  2. TEMPLATES DE FICHAS & PERSISTÊNCIA (createOrdemTemplateSheet, localStorage)
+     *  3. INICIALIZAÇÃO DO MOTOR 3D & FÍSICA (Three.js Scene, Lights, Cannon.js World)
+     *  4. BANDEJA DE DADOS DINÂMICA (buildDiceTray: Retangular e Octogonal)
+     *  5. GERAÇÃO PROCEDURAL DE DADOS POLIÉDRICOS (D4, D6, D8, D10, D12, D20, D100)
+     *  6. ARREMESSO, SIMULAÇÃO E LEITURA DE FACES (triggerRoll, readDieTopValue)
+     *  7. CONTROLES DE CÂMERA ORBITAL (Mouse / Touch / Scroll)
+     *  8. RENDERIZAÇÃO DAS FICHAS & REGRAS DE ROLAGEM (renderActiveSheet, Ordem rules)
+     *  9. MODAIS DE CRIAÇÃO E EDIÇÃO (Barras, Atributos, Poderes, Perícias, Inventário)
+     * 10. EVENTOS DA INTERFACE & NAVEGAÇÃO (Abas, Dock retrátil, Histórico)
+     * 11. LOOP PRINCIPAL DE ANIMAÇÃO (requestAnimationFrame + Cannon step)
+     * ============================================================================
+     */
+
+    // ============================================================================
+    // 1. ESTADO GLOBAL & CONSTANTES
+    // ============================================================================
+    const STORAGE_KEY = 'rpg_helper_3d_data_v1';
+
+    /** Lista padrão das 28 perícias oficiais de Ordem Paranormal RPG */
+    const ORDEM_SKILLS_DEFAULT = [
+      { name: 'Acrobacia', attr: 'AGI', training: 0, bonus: 0 },
+      { name: 'Adestramento', attr: 'PRE', training: 0, bonus: 0 },
+      { name: 'Artes', attr: 'PRE', training: 0, bonus: 0 },
+      { name: 'Atletismo', attr: 'FOR', training: 0, bonus: 0 },
+      { name: 'Atualidades', attr: 'INT', training: 0, bonus: 0 },
+      { name: 'Ciências', attr: 'INT', training: 0, bonus: 0 },
+      { name: 'Crime', attr: 'AGI', training: 0, bonus: 0 },
+      { name: 'Diplomacia', attr: 'PRE', training: 0, bonus: 0 },
+      { name: 'Enganação', attr: 'PRE', training: 0, bonus: 0 },
+      { name: 'Fortitude', attr: 'VIG', training: 0, bonus: 0 },
+      { name: 'Furtividade', attr: 'AGI', training: 0, bonus: 0 },
+      { name: 'Iniciativa', attr: 'AGI', training: 0, bonus: 0 },
+      { name: 'Intimidação', attr: 'PRE', training: 0, bonus: 0 },
+      { name: 'Intuição', attr: 'PRE', training: 0, bonus: 0 },
+      { name: 'Investigação', attr: 'INT', training: 0, bonus: 0 },
+      { name: 'Luta', attr: 'FOR', training: 0, bonus: 0 },
+      { name: 'Medicina', attr: 'INT', training: 0, bonus: 0 },
+      { name: 'Ocultismo', attr: 'INT', training: 5, bonus: 0 },
+      { name: 'Percepção', attr: 'PRE', training: 0, bonus: 0 },
+      { name: 'Pilotagem', attr: 'AGI', training: 0, bonus: 0 },
+      { name: 'Pontaria', attr: 'AGI', training: 0, bonus: 0 },
+      { name: 'Profissão', attr: 'INT', training: 0, bonus: 0 },
+      { name: 'Reflexos', attr: 'AGI', training: 0, bonus: 0 },
+      { name: 'Religião', attr: 'PRE', training: 0, bonus: 0 },
+      { name: 'Sobrevivência', attr: 'INT', training: 0, bonus: 0 },
+      { name: 'Tática', attr: 'INT', training: 0, bonus: 0 },
+      { name: 'Tecnologia', attr: 'INT', training: 0, bonus: 0 },
+      { name: 'Vontade', attr: 'PRE', training: 0, bonus: 0 }
+    ];
+
+    /** Estado centralizado da aplicação */
+    const state = {
+      activeTab: 'table',          // 'table' | 'sheets'
+      trayShape: 'rectangular',    // 'rectangular' | 'octagonal'
+      dieType: 'd20',              // 'd4' | 'd6' | 'd8' | 'd10' | 'd12' | 'd20' | 'd100'
+      quantity: 1,
+      rollMode: 'normal',          // 'normal' | 'advantage' | 'disadvantage'
+      modifier: 0,
+      diceColor: '#dc2626',
+      isRolling: false,
+      autoHideUI: true,
+      isDockCollapsed: false,
+      history: [],
+      campaigns: [],
+      activeCampaignId: null,
+      activeSheetId: null,
+      skillSearchQuery: ''
+    };
+
+    // ============================================================================
+    // 2. TEMPLATES DE FICHAS & PERSISTÊNCIA (LOCALSTORAGE)
+    // ============================================================================
+
+    /**
+     * Cria uma nova ficha baseada no sistema Ordem Paranormal RPG.
+     * @param {string} name Nome do personagem/agente
+     * @param {string} campaignId ID da campanha vinculada
+     */
+    function createOrdemTemplateSheet(name, campaignId) {
+      return {
+        id: 'sheet_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        campaignId,
+        system: 'ordem',
+        name,
+        subtitle: 'Combatente / Especialista / Ocultista • NEX 5%',
+        details: [
+          { label: 'Origem', value: 'Investigador' },
+          { label: 'Classe', value: 'Especialista' },
+          { label: 'NEX', value: '5%' },
+          { label: 'Defesa', value: '12' },
+          { label: 'Deslocamento', value: '9m' }
+        ],
+        bars: [
+          { id: 'pv', label: 'Vida (PV)', current: 20, max: 20, color: '#ef4444' },
+          { id: 'san', label: 'Sanidade (SAN)', current: 16, max: 16, color: '#3b82f6' },
+          { id: 'pe', label: 'Esforço (PE)', current: 4, max: 4, color: '#f59e0b' },
+          { id: 'pd', label: 'Determinação (PD)', current: 10, max: 10, color: '#a855f7' }
+        ],
+        attributes: [
+          { id: 'AGI', name: 'Agilidade', value: 2 },
+          { id: 'FOR', name: 'Força', value: 1 },
+          { id: 'INT', name: 'Intelecto', value: 2 },
+          { id: 'PRE', name: 'Presença', value: 2 },
+          { id: 'VIG', name: 'Vigor', value: 1 }
+        ],
+        skills: JSON.parse(JSON.stringify(ORDEM_SKILLS_DEFAULT)),
+        powers: [
+          {
+            id: 'pwr_1',
+            name: 'Ataque Furtivo / Tiro Preciso',
+            cost: '1 PE',
+            formula: '1d6+2',
+            description: 'Causa dano adicional ao atingir um alvo desprevenido ou flanqueado.'
+          },
+          {
+            id: 'pwr_2',
+            name: 'Ritual: Cicatrização',
+            cost: '1 PE • Morte',
+            formula: '2d8+2',
+            description: 'Acelera o tempo ao redor de ferimentos para estancar sangramentos e recuperar PV.'
+          }
+        ],
+        inventory: [
+          {
+            id: 'inv_1',
+            icon: 'fa-gun',
+            name: 'Pistola Leve',
+            qty: 1,
+            slots: '1 Espaço • Cat. I',
+            description: 'Dano 1d12 balístico, crítico 18, alcance curto. Acompanha 2 pentes.'
+          },
+          {
+            id: 'inv_2',
+            icon: 'fa-lightbulb',
+            name: 'Lanterna Tática',
+            qty: 1,
+            slots: '1 Espaço • Cat. 0',
+            description: 'Ilumina um cone de 9 metros e fornece +2 em testes de Percepção no escuro.'
+          },
+          {
+            id: 'inv_3',
+            icon: 'fa-kit-medical',
+            name: 'Kit de Primeiros Socorros',
+            qty: 1,
+            slots: '1 Espaço • Cat. 0',
+            description: 'Permite realizar testes de Medicina para estabilizar aliados morrendo.'
+          }
+        ],
+        notes: 'Pistas encontradas na cena de investigação, contatos da Ordo Realitas e anotações da sessão...'
+      };
+    }
+
+    /**
+     * Cria uma ficha genérica/modular em branco para outros sistemas de RPG.
+     * @param {string} name Nome do personagem/criatura
+     * @param {string} campaignId ID da campanha vinculada
+     */
+    function createGenericTemplateSheet(name, campaignId) {
+      return {
+        id: 'sheet_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        campaignId,
+        system: 'generic',
+        name,
+        subtitle: 'Nível 1 • Aventureiro',
+        details: [
+          { label: 'Raça / Linhagem', value: 'Humano' },
+          { label: 'Classe / Arquétipo', value: 'Guerreiro' },
+          { label: 'Armadura / CA', value: '15' }
+        ],
+        bars: [
+          { id: 'hp', label: 'Pontos de Vida', current: 25, max: 25, color: '#ef4444' },
+          { id: 'mp', label: 'Mana / Energia', current: 10, max: 10, color: '#3b82f6' }
+        ],
+        attributes: [
+          { id: 'FOR', name: 'Força', value: 2 },
+          { id: 'DES', name: 'Destreza', value: 1 },
+          { id: 'CON', name: 'Constituição', value: 2 },
+          { id: 'INT', name: 'Inteligência', value: 0 },
+          { id: 'SAB', name: 'Sabedoria', value: 1 },
+          { id: 'CAR', name: 'Carisma', value: 0 }
+        ],
+        skills: [
+          { name: 'Percepção', attr: 'SAB', training: 2, bonus: 0 },
+          { name: 'Atletismo', attr: 'FOR', training: 2, bonus: 0 },
+          { name: 'Furtividade', attr: 'DES', training: 2, bonus: 0 }
+        ],
+        powers: [
+          {
+            id: 'pwr_gen_1',
+            name: 'Ataque Básico',
+            cost: 'Ação Padrão',
+            formula: '1d8+2',
+            description: 'Golpe físico corpo a corpo com arma principal.'
+          }
+        ],
+        inventory: [
+          {
+            id: 'inv_gen_1',
+            icon: 'fa-khanda',
+            name: 'Espada Longa',
+            qty: 1,
+            slots: '1,5 kg',
+            description: 'Lâmina versátil (1d8 cortante).'
+          },
+          {
+            id: 'inv_gen_2',
+            icon: 'fa-fire-flame-curved',
+            name: 'Tocha',
+            qty: 3,
+            slots: '0,5 kg',
+            description: 'Queima por 1 hora iluminando 6 metros ao redor.'
+          }
+        ],
+        notes: 'Anotações da aventura...'
+      };
+    }
+
+    /** Carrega campanhas e fichas salvas no navegador ou cria uma campanha inicial */
+    function loadAppStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.campaigns) && parsed.campaigns.length > 0) {
+            state.campaigns = parsed.campaigns;
+            state.activeCampaignId = parsed.activeCampaignId || parsed.campaigns[0].id;
+            state.activeSheetId = parsed.activeSheetId || parsed.campaigns[0].sheets[0]?.id || null;
+            updateTopSheetBadge();
+            return;
+          }
+        }
+      } catch (e) {
+        console.warn('Falha ao ler localStorage, criando dados iniciais:', e);
+      }
+
+      const defaultCampId = 'camp_default';
+      const starterSheet = createOrdemTemplateSheet('Agente Veríssimo Jr.', defaultCampId);
+      state.campaigns = [
+        {
+          id: defaultCampId,
+          name: 'Ordem Paranormal — Caso 01',
+          sheets: [starterSheet]
+        }
+      ];
+      state.activeCampaignId = defaultCampId;
+      state.activeSheetId = starterSheet.id;
+      saveAppStorage();
+    }
+
+    /** Persiste o estado atual das campanhas e fichas no localStorage */
+    function saveAppStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          campaigns: state.campaigns,
+          activeCampaignId: state.activeCampaignId,
+          activeSheetId: state.activeSheetId
+        }));
+      } catch (e) {
+        console.warn('Erro ao salvar dados:', e);
+      }
+      updateTopSheetBadge();
+    }
+
+    function getActiveCampaign() {
+      return state.campaigns.find(c => c.id === state.activeCampaignId) || state.campaigns[0];
+    }
+
+    function getActiveSheet() {
+      const camp = getActiveCampaign();
+      if (!camp) return null;
+      return camp.sheets.find(s => s.id === state.activeSheetId) || camp.sheets[0] || null;
+    }
+
+    function updateTopSheetBadge() {
+      const sheet = getActiveSheet();
+      const badge = document.getElementById('nav-sheet-badge');
+      if (!badge) return;
+      if (sheet) {
+        badge.textContent = sheet.name;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    // ============================================================================
+    // 3. INICIALIZAÇÃO DO MOTOR 3D (THREE.JS) & FÍSICA (CANNON.JS)
+    // ============================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#090d16');
+    scene.fog = new THREE.FogExp2('#090d16', 0.016);
+
+    const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 120);
+    const defaultCamPos = new THREE.Vector3(0, 16.5, 11.5);
+    camera.position.copy(defaultCamPos);
+    camera.lookAt(0, 0, 0.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    container.appendChild(renderer.domElement);
+
+    /** Ajusta o FOV e distância da câmera automaticamente para telas mobile ou desktop */
+    function updateCameraFraming(resetPosition = false) {
+      const aspect = window.innerWidth / window.innerHeight;
+      camera.aspect = aspect;
+
+      if (aspect < 0.72) {
+        camera.fov = 56;
+        defaultCamPos.set(0, 21.5, 12.5);
+      } else if (aspect < 1.0) {
+        camera.fov = 50;
+        defaultCamPos.set(0, 19.0, 12.0);
+      } else {
+        camera.fov = 44;
+        defaultCamPos.set(0, 15.8, 11.0);
+      }
+
+      if (resetPosition) {
+        camera.position.copy(defaultCamPos);
+        camera.lookAt(0, 0, 0.4);
+      }
+      camera.updateProjectionMatrix();
+    }
+
+    // Iluminação da mesa
+    const ambientLight = new THREE.AmbientLight('#cbd5e1', 0.65);
+    scene.add(ambientLight);
+
+    const mainLight = new THREE.DirectionalLight('#fffbeb', 1.25);
+    mainLight.position.set(7, 19, 8);
+    mainLight.castShadow = true;
+    mainLight.shadow.mapSize.width = 2048;
+    mainLight.shadow.mapSize.height = 2048;
+    mainLight.shadow.camera.near = 2;
+    mainLight.shadow.camera.far = 42;
+    const dShadow = 11;
+    mainLight.shadow.camera.left = -dShadow;
+    mainLight.shadow.camera.right = dShadow;
+    mainLight.shadow.camera.top = dShadow;
+    mainLight.shadow.camera.bottom = -dShadow;
+    mainLight.shadow.bias = -0.0005;
+    scene.add(mainLight);
+
+    const rimLight = new THREE.PointLight('#60a5fa', 0.7, 35);
+    rimLight.position.set(-9, 9, -8);
+    scene.add(rimLight);
+
+    const warmFillLight = new THREE.PointLight('#f59e0b', 0.45, 30);
+    warmFillLight.position.set(9, 7, 7);
+    scene.add(warmFillLight);
+
+    // Mundo Físico Cannon.js
+    const world = new CANNON.World();
+    world.gravity.set(0, -34, 0);
+    world.broadphase = new CANNON.NaiveBroadphase();
+    world.solver.iterations = 18;
+    world.allowSleep = true;
+
+    const dicePhysicsMat = new CANNON.Material('diceMat');
+    const boardPhysicsMat = new CANNON.Material('boardMat');
+    const wallPhysicsMat = new CANNON.Material('wallMat');
+
+    world.addContactMaterial(new CANNON.ContactMaterial(dicePhysicsMat, boardPhysicsMat, {
+      friction: 0.38,
+      restitution: 0.48
+    }));
+    world.addContactMaterial(new CANNON.ContactMaterial(dicePhysicsMat, wallPhysicsMat, {
+      friction: 0.15,
+      restitution: 0.65 // Alta restituição nas bordas para impedir dados presos nas paredes
+    }));
+    world.addContactMaterial(new CANNON.ContactMaterial(dicePhysicsMat, dicePhysicsMat, {
+      friction: 0.25,
+      restitution: 0.52
+    }));
+
+    // ============================================================================
+    // 4. BANDEJA DE DADOS DINÂMICA (RETANGULAR OU OCTOGONAL)
+    // ============================================================================
+    const TRAY_WIDTH = 12.6;
+    const TRAY_DEPTH = 9.4;
+    let trayGroup = null;
+    let trayWallBodies = [];
+    let trayFloorBody = null;
+    let sharedFeltTexture = null;
+
+    /** Gera textura procedural de feltro com círculo arcano sutil */
+    function getFeltTexture() {
+      if (sharedFeltTexture) return sharedFeltTexture;
+      const feltCanvas = document.createElement('canvas');
+      feltCanvas.width = 512;
+      feltCanvas.height = 512;
+      const fCtx = feltCanvas.getContext('2d');
+      fCtx.fillStyle = '#0f2922';
+      fCtx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 16000; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        fCtx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.08)';
+        fCtx.fillRect(x, y, 2, 2);
+      }
+      fCtx.strokeStyle = 'rgba(245, 158, 11, 0.14)';
+      fCtx.lineWidth = 4;
+      fCtx.beginPath();
+      fCtx.arc(256, 256, 175, 0, Math.PI * 2);
+      fCtx.stroke();
+      fCtx.beginPath();
+      fCtx.arc(256, 256, 130, 0, Math.PI * 2);
+      fCtx.stroke();
+
+      sharedFeltTexture = new THREE.CanvasTexture(feltCanvas);
+      sharedFeltTexture.wrapS = THREE.RepeatWrapping;
+      sharedFeltTexture.wrapT = THREE.RepeatWrapping;
+      return sharedFeltTexture;
+    }
+
+    /**
+     * Reconstrói a bandeja visual (Three.js) e suas paredes de colisão (Cannon.js)
+     * no formato 'rectangular' ou 'octagonal'.
+     */
+    function buildDiceTray(shapeType = 'rectangular') {
+      if (trayGroup) {
+        scene.remove(trayGroup);
+        trayGroup.traverse(obj => {
+          if (obj.geometry) obj.geometry.dispose();
+        });
+      }
+      trayWallBodies.forEach(b => world.removeBody(b));
+      trayWallBodies = [];
+
+      trayGroup = new THREE.Group();
+      const feltTex = getFeltTexture();
+
+      const floorMat = new THREE.MeshStandardMaterial({
+        map: feltTex,
+        roughness: 0.88,
+        metalness: 0.05
+      });
+
+      const wallMat = new THREE.MeshStandardMaterial({
+        color: '#29170e',
+        roughness: 0.42,
+        metalness: 0.18
+      });
+
+      const trimMat = new THREE.MeshStandardMaterial({
+        color: '#d97706',
+        roughness: 0.3,
+        metalness: 0.78
+      });
+
+      const wallHeight = 1.6;
+      const wallThick = 0.65;
+      const physWallHeight = 14;
+
+      if (shapeType === 'octagonal') {
+        const octRadius = 6.2;
+        const floorGeo = new THREE.CylinderGeometry(octRadius, octRadius, 0.4, 8);
+        floorGeo.rotateY(Math.PI / 8);
+        const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+        floorMesh.position.y = -0.2;
+        floorMesh.receiveShadow = true;
+        trayGroup.add(floorMesh);
+
+        const apothem = octRadius * Math.cos(Math.PI / 8);
+        const sideLength = 2 * octRadius * Math.sin(Math.PI / 8) + wallThick * 0.42;
+
+        for (let i = 0; i < 8; i++) {
+          const angle = (i * Math.PI) / 4;
+          const dist = apothem + wallThick / 2;
+          const wx = Math.sin(angle) * dist;
+          const wz = Math.cos(angle) * dist;
+
+          const mesh = new THREE.Mesh(new THREE.BoxGeometry(sideLength, wallHeight, wallThick), wallMat);
+          mesh.position.set(wx, wallHeight / 2 - 0.1, wz);
+          mesh.rotation.y = angle;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          trayGroup.add(mesh);
+
+          const trim = new THREE.Mesh(new THREE.BoxGeometry(sideLength + 0.04, 0.09, wallThick + 0.04), trimMat);
+          trim.position.set(wx, wallHeight - 0.06, wz);
+          trim.rotation.y = angle;
+          trayGroup.add(trim);
+
+          // Parede física alinhada à borda interna do octógono
+          const physDist = apothem + 0.5;
+          const body = new CANNON.Body({ mass: 0, material: wallPhysicsMat });
+          body.addShape(new CANNON.Box(new CANNON.Vec3(sideLength * 0.65, physWallHeight, 0.5)));
+          body.position.set(Math.sin(angle) * physDist, physWallHeight / 2, Math.cos(angle) * physDist);
+          body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), angle);
+          world.addBody(body);
+          trayWallBodies.push(body);
+        }
+      } else {
+        // Bandeja Retangular
+        const floorGeo = new THREE.BoxGeometry(TRAY_WIDTH, 0.4, TRAY_DEPTH);
+        const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+        floorMesh.position.y = -0.2;
+        floorMesh.receiveShadow = true;
+        trayGroup.add(floorMesh);
+
+        const wallsData = [
+          { w: TRAY_WIDTH + wallThick * 2, h: wallHeight, d: wallThick, x: 0, z: -(TRAY_DEPTH / 2 + wallThick / 2) },
+          { w: TRAY_WIDTH + wallThick * 2, h: wallHeight, d: wallThick, x: 0, z: (TRAY_DEPTH / 2 + wallThick / 2) },
+          { w: wallThick, h: wallHeight, d: TRAY_DEPTH, x: -(TRAY_WIDTH / 2 + wallThick / 2), z: 0 },
+          { w: wallThick, h: wallHeight, d: TRAY_DEPTH, x: (TRAY_WIDTH / 2 + wallThick / 2), z: 0 }
+        ];
+
+        wallsData.forEach(w => {
+          const mesh = new THREE.Mesh(new THREE.BoxGeometry(w.w, w.h, w.d), wallMat);
+          mesh.position.set(w.x, w.h / 2 - 0.1, w.z);
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          trayGroup.add(mesh);
+
+          const trim = new THREE.Mesh(new THREE.BoxGeometry(w.w + 0.04, 0.09, w.d + 0.04), trimMat);
+          trim.position.set(w.x, w.h - 0.06, w.z);
+          trayGroup.add(trim);
+        });
+
+        const physWalls = [
+          { x: 0, z: -(TRAY_DEPTH / 2), rotY: 0 },
+          { x: 0, z: (TRAY_DEPTH / 2), rotY: Math.PI },
+          { x: -(TRAY_WIDTH / 2), z: 0, rotY: Math.PI / 2 },
+          { x: (TRAY_WIDTH / 2), z: 0, rotY: -Math.PI / 2 }
+        ];
+
+        physWalls.forEach(pw => {
+          const body = new CANNON.Body({ mass: 0, material: wallPhysicsMat });
+          body.addShape(new CANNON.Box(new CANNON.Vec3(TRAY_WIDTH, physWallHeight, 0.5)));
+          body.position.set(pw.x, physWallHeight / 2, pw.z + (pw.z > 0 ? 0.5 : pw.z < 0 ? -0.5 : 0));
+          if (pw.x !== 0) {
+            body.position.set(pw.x + (pw.x > 0 ? 0.5 : -0.5), physWallHeight / 2, 0);
+          }
+          body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), pw.rotY);
+          world.addBody(body);
+          trayWallBodies.push(body);
+        });
+      }
+
+      scene.add(trayGroup);
+
+      // Piso físico persistente
+      if (!trayFloorBody) {
+        trayFloorBody = new CANNON.Body({ mass: 0, material: boardPhysicsMat });
+        trayFloorBody.addShape(new CANNON.Plane());
+        trayFloorBody.quaternion.setFromAxisAngle(new CANNON.Vec3(1, 0, 0), -Math.PI / 2);
+        world.addBody(trayFloorBody);
+      }
+    }
+
+    buildDiceTray(state.trayShape);
+
+    // ============================================================================
+    // 5. GERAÇÃO PROCEDURAL DE DADOS POLIÉDRICOS (D4, D6, D8, D10, D12, D20, D100)
+    // ============================================================================
+
+    /** Cria textura Canvas 2D para cada face numerada do dado */
+    function createFaceTexture(label, bgColorHex, isD4 = false) {
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = bgColorHex;
+      ctx.fillRect(0, 0, size, size);
+
+      const grad = ctx.createRadialGradient(size / 2, size / 2, 20, size / 2, size / 2, size * 0.72);
+      grad.addColorStop(0, 'rgba(255,255,255,0.14)');
+      grad.addColorStop(1, 'rgba(0,0,0,0.38)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(10, 10, size - 20, size - 20);
+
+      if (isD4) {
+        // Seta dourada apontando para o vértice superior (ponta vencedora do D4)
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(size / 2, 16);
+        ctx.lineTo(size / 2 - 34, 72);
+        ctx.lineTo(size / 2 + 34, 72);
+        ctx.closePath();
+        ctx.fillStyle = '#fbbf24';
+        ctx.shadowColor = 'rgba(0,0,0,0.85)';
+        ctx.shadowBlur = 6;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(size / 2, 28);
+        ctx.lineTo(size / 2 - 14, 54);
+        ctx.lineTo(size / 2 + 14, 54);
+        ctx.closePath();
+        ctx.fillStyle = '#0f172a';
+        ctx.fill();
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(size / 2, 128);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 84px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.shadowColor = 'rgba(0,0,0,0.9)';
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetY = 3;
+        ctx.fillText(label, 0, 0);
+
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(-26, 46, 52, 7);
+        ctx.restore();
+      } else {
+        const fontSize = label.length >= 3 ? 78 : 102;
+        ctx.save();
+        ctx.translate(size / 2, size / 2 + 4);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `900 ${fontSize}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.shadowColor = 'rgba(0,0,0,0.85)';
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetY = 3;
+        ctx.fillText(label, 0, 0);
+
+        if (label === '6' || label === '9') {
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillRect(-26, 56, 52, 7);
+        }
+        ctx.restore();
+      }
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.anisotropy = 4;
+      return texture;
+    }
+
+    /** Constrói geometria de D10 / D100 com projeção UV ortogonal 1:1 (sem distorção) */
+    function createD10Geometry(radius = 0.88, height = 0.92, isD100 = false) {
+      const geo = new THREE.BufferGeometry();
+      const positions = [];
+      const uvs = [];
+      const faceNormals = [];
+
+      const topApex = new THREE.Vector3(0, height, 0);
+      const botApex = new THREE.Vector3(0, -height, 0);
+      const ring = [];
+      const k = 0.105 * height;
+
+      for (let i = 0; i < 10; i++) {
+        const angle = (i * Math.PI * 2) / 10;
+        const y = (i % 2 === 0) ? k : -k;
+        ring.push(new THREE.Vector3(Math.cos(angle) * radius, y, Math.sin(angle) * radius));
+      }
+
+      function pushFace(pA, pB, pC, pD, apexPoint, faceIdx) {
+        const cb = new THREE.Vector3().subVectors(pC, pB);
+        const ab = new THREE.Vector3().subVectors(pA, pB);
+        const normal = new THREE.Vector3().crossVectors(cb, ab).normalize();
+        const center = new THREE.Vector3().add(pA).add(pB).add(pC).add(pD).multiplyScalar(0.25);
+        if (normal.dot(center) < 0) {
+          normal.negate();
+          [pB, pD] = [pD, pB];
+        }
+
+        const tangentY = new THREE.Vector3().subVectors(apexPoint, center).normalize();
+        const tangentX = new THREE.Vector3().crossVectors(tangentY, normal).normalize();
+        const uvScale = radius * 1.38;
+
+        const projectUV = (v) => {
+          const rel = new THREE.Vector3().subVectors(v, center);
+          return [
+            0.5 + rel.dot(tangentX) / uvScale,
+            0.5 + rel.dot(tangentY) / uvScale
+          ];
+        };
+
+        const uvA = projectUV(pA);
+        const uvB = projectUV(pB);
+        const uvC = projectUV(pC);
+        const uvD = projectUV(pD);
+
+        positions.push(
+          pA.x, pA.y, pA.z, pB.x, pB.y, pB.z, pC.x, pC.y, pC.z,
+          pA.x, pA.y, pA.z, pC.x, pC.y, pC.z, pD.x, pD.y, pD.z
+        );
+        uvs.push(
+          uvA[0], uvA[1], uvB[0], uvB[1], uvC[0], uvC[1],
+          uvA[0], uvA[1], uvC[0], uvC[1], uvD[0], uvD[1]
+        );
+        geo.addGroup(faceIdx * 6, 6, faceIdx);
+        const val = isD100 ? (faceIdx + 1) * 10 : (faceIdx + 1);
+        faceNormals.push({ normal: normal.clone(), value: val });
+      }
+
+      let faceIdx = 0;
+      for (let i = 0; i < 5; i++) {
+        const idx = i * 2;
+        pushFace(topApex, ring[idx], ring[(idx + 1) % 10], ring[(idx + 2) % 10], topApex, faceIdx++);
+      }
+      for (let i = 0; i < 5; i++) {
+        const idx = i * 2 + 1;
+        pushFace(botApex, ring[(idx + 2) % 10], ring[(idx + 1) % 10], ring[idx], botApex, faceIdx++);
+      }
+
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.computeVertexNormals();
+      return { geometry: geo, faceNormals };
+    }
+
+    /** Constrói geometria de D12 agrupando triângulos pentagonais */
+    function createD12Geometry(radius = 0.85) {
+      const baseGeo = new THREE.DodecahedronGeometry(radius, 0);
+      const posAttr = baseGeo.attributes.position;
+      const triangles = [];
+
+      for (let i = 0; i < posAttr.count; i += 3) {
+        const a = new THREE.Vector3().fromBufferAttribute(posAttr, i);
+        const b = new THREE.Vector3().fromBufferAttribute(posAttr, i + 1);
+        const c = new THREE.Vector3().fromBufferAttribute(posAttr, i + 2);
+        const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).normalize();
+        triangles.push({ a, b, c, n, used: false });
+      }
+
+      const groups = [];
+      for (let i = 0; i < triangles.length; i++) {
+        if (triangles[i].used) continue;
+        const group = [triangles[i]];
+        triangles[i].used = true;
+        for (let j = i + 1; j < triangles.length; j++) {
+          if (!triangles[j].used && triangles[i].n.dot(triangles[j].n) > 0.98) {
+            triangles[j].used = true;
+            group.push(triangles[j]);
+          }
+        }
+        groups.push(group);
+      }
+
+      const geo = new THREE.BufferGeometry();
+      const positions = [];
+      const uvs = [];
+      const faceNormals = [];
+
+      groups.forEach((grp, idx) => {
+        const normal = grp[0].n.clone();
+        const centroid = new THREE.Vector3();
+        let vCount = 0;
+        grp.forEach(t => {
+          centroid.add(t.a).add(t.b).add(t.c);
+          vCount += 3;
+        });
+        centroid.divideScalar(vCount);
+
+        const up = Math.abs(normal.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+        const tangentX = new THREE.Vector3().crossVectors(up, normal).normalize();
+        const tangentY = new THREE.Vector3().crossVectors(normal, tangentX).normalize();
+
+        const startVertex = positions.length / 3;
+        grp.forEach(t => {
+          [t.a, t.b, t.c].forEach(v => {
+            positions.push(v.x, v.y, v.z);
+            const rel = new THREE.Vector3().subVectors(v, centroid);
+            const u = 0.5 + (rel.dot(tangentX) / (radius * 1.45));
+            const vv = 0.5 + (rel.dot(tangentY) / (radius * 1.45));
+            uvs.push(u, vv);
+          });
+        });
+
+        geo.addGroup(startVertex, grp.length * 3, idx);
+        faceNormals.push({ normal, value: idx + 1 });
+      });
+
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.computeVertexNormals();
+      return { geometry: geo, faceNormals };
+    }
+
+    /** Fabrica geometria, mapa de normais e UVs proporcionais para qualquer tipo de dado */
+    function buildPolyhedronData(type, radius) {
+      if (type === 'd6') {
+        const geo = new THREE.BoxGeometry(radius * 1.45, radius * 1.45, radius * 1.45);
+        const faceNormals = [
+          { normal: new THREE.Vector3(1, 0, 0), value: 1 },
+          { normal: new THREE.Vector3(-1, 0, 0), value: 6 },
+          { normal: new THREE.Vector3(0, 1, 0), value: 2 },
+          { normal: new THREE.Vector3(0, -1, 0), value: 5 },
+          { normal: new THREE.Vector3(0, 0, 1), value: 3 },
+          { normal: new THREE.Vector3(0, 0, -1), value: 4 }
+        ];
+        return { geometry: geo, faceNormals, isD4: false };
+      }
+
+      if (type === 'd10') {
+        return { ...createD10Geometry(radius * 0.98, radius * 1.02, false), isD4: false };
+      }
+
+      if (type === 'd100') {
+        return { ...createD10Geometry(radius * 1.02, radius * 1.06, true), isD4: false };
+      }
+
+      if (type === 'd12') {
+        return { ...createD12Geometry(radius * 0.95), isD4: false };
+      }
+
+      let baseGeo;
+      if (type === 'd4') baseGeo = new THREE.TetrahedronGeometry(radius * 1.15, 0);
+      else if (type === 'd8') baseGeo = new THREE.OctahedronGeometry(radius * 1.02, 0);
+      else baseGeo = new THREE.IcosahedronGeometry(radius, 0);
+
+      const nonIndexed = baseGeo.index ? baseGeo.toNonIndexed() : baseGeo;
+      const pos = nonIndexed.attributes.position;
+      const faceCount = pos.count / 3;
+      const uvs = [];
+      const faceNormals = [];
+
+      for (let f = 0; f < faceCount; f++) {
+        const a = new THREE.Vector3().fromBufferAttribute(pos, f * 3);
+        const b = new THREE.Vector3().fromBufferAttribute(pos, f * 3 + 1);
+        const c = new THREE.Vector3().fromBufferAttribute(pos, f * 3 + 2);
+        const normal = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).normalize();
+
+        // Projeção planar isotrópica 1:1 centrada no triângulo (evita números esticados no D20/D8)
+        const centroid = new THREE.Vector3().add(a).add(b).add(c).divideScalar(3);
+        const tangentY = new THREE.Vector3().subVectors(a, centroid).normalize();
+        const tangentX = new THREE.Vector3().crossVectors(tangentY, normal).normalize();
+        const circumRadius = a.distanceTo(centroid);
+        const uvScale = type === 'd4' ? circumRadius * 2.15 : circumRadius * 2.35;
+
+        [a, b, c].forEach(v => {
+          const rel = new THREE.Vector3().subVectors(v, centroid);
+          const u = 0.5 + rel.dot(tangentX) / uvScale;
+          const vv = 0.5 + rel.dot(tangentY) / uvScale;
+          uvs.push(u, vv);
+        });
+
+        nonIndexed.addGroup(f * 3, 3, f);
+        faceNormals.push({ normal, value: f + 1 });
+      }
+
+      nonIndexed.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      nonIndexed.computeVertexNormals();
+      return { geometry: nonIndexed, faceNormals, isD4: type === 'd4' };
+    }
+
+    /** Converte geometria Three.js em corpo rígido convexo para colisão física exata */
+    function createCannonConvexShape(geometry) {
+      const pos = geometry.attributes.position;
+      const vertices = [];
+      const uniqueMap = new Map();
+
+      function getUniqueIndex(v) {
+        const key = `${v.x.toFixed(4)}_${v.y.toFixed(4)}_${v.z.toFixed(4)}`;
+        if (uniqueMap.has(key)) return uniqueMap.get(key);
+        const idx = vertices.length;
+        vertices.push(new CANNON.Vec3(v.x, v.y, v.z));
+        uniqueMap.set(key, idx);
+        return idx;
+      }
+
+      const faces = [];
+      for (let i = 0; i < pos.count; i += 3) {
+        const i0 = getUniqueIndex(new THREE.Vector3().fromBufferAttribute(pos, i));
+        const i1 = getUniqueIndex(new THREE.Vector3().fromBufferAttribute(pos, i + 1));
+        const i2 = getUniqueIndex(new THREE.Vector3().fromBufferAttribute(pos, i + 2));
+        if (i0 !== i1 && i1 !== i2 && i0 !== i2) {
+          faces.push([i0, i1, i2]);
+        }
+      }
+
+      return new CANNON.ConvexPolyhedron(vertices, faces);
+    }
+
+    // ============================================================================
+    // 6. ARREMESSO, SIMULAÇÃO E LEITURA DE FACES
+    // ============================================================================
+    let activeDice = [];
+    let settleFrames = 0;
+    let rollStartTime = 0;
+    let activeRollConfig = { mode: 'normal', modifier: 0, dieType: 'd20', customLabel: null };
+
+    function clearActiveDice() {
+      activeDice.forEach(d => {
+        scene.remove(d.mesh);
+        world.removeBody(d.body);
+        d.mesh.geometry.dispose();
+        if (Array.isArray(d.mesh.material)) {
+          d.mesh.material.forEach(m => {
+            if (m.map) m.map.dispose();
+            m.dispose();
+          });
+        }
+      });
+      activeDice = [];
+    }
+
+    function createSingleDie(type, colorHex, index, totalCount) {
+      const radius = 0.84;
+      const { geometry, faceNormals, isD4 } = buildPolyhedronData(type, radius);
+
+      const materials = faceNormals.map(fn => {
+        const tex = createFaceTexture(String(fn.value), colorHex, isD4);
+        return new THREE.MeshStandardMaterial({
+          map: tex,
+          roughness: 0.28,
+          metalness: 0.14
+        });
+      });
+
+      const mesh = new THREE.Mesh(geometry, materials);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+
+      const shape = createCannonConvexShape(geometry);
+      const body = new CANNON.Body({
+        mass: 1.35,
+        material: dicePhysicsMat,
+        linearDamping: 0.14,
+        angularDamping: 0.16
+      });
+      body.addShape(shape);
+
+      const cols = Math.ceil(Math.sqrt(totalCount));
+      const row = Math.floor(index / cols);
+      const col = index % cols;
+      const offsetX = (col - (cols - 1) / 2) * 1.65 + (Math.random() - 0.5) * 0.4;
+      const offsetZ = (row - (cols - 1) / 2) * 1.45 - 2.4 + (Math.random() - 0.5) * 0.4;
+
+      body.position.set(offsetX, 4.6 + Math.random() * 1.8, offsetZ);
+
+      body.quaternion.setFromEuler(
+        Math.random() * Math.PI * 2,
+        Math.random() * Math.PI * 2,
+        Math.random() * Math.PI * 2
+      );
+
+      body.velocity.set(
+        (Math.random() - 0.5) * 8.5,
+        -2.5 - Math.random() * 3.0,
+        5.0 + Math.random() * 4.2
+      );
+
+      body.angularVelocity.set(
+        (Math.random() - 0.5) * 26,
+        (Math.random() - 0.5) * 26,
+        (Math.random() - 0.5) * 26
+      );
+
+      world.addBody(body);
+
+      return { type, mesh, body, faceNormals };
+    }
+
+    /** Lê o valor da face superior do dado (ou face inferior no D4) */
+    function readDieTopValue(dieObj) {
+      const worldUp = new THREE.Vector3(0, 1, 0);
+      const quat = dieObj.mesh.quaternion;
+
+      if (dieObj.type === 'd4') {
+        let lowestDot = Infinity;
+        let bottomFaceValue = 1;
+        dieObj.faceNormals.forEach(fn => {
+          const worldNormal = fn.normal.clone().applyQuaternion(quat);
+          const dot = worldNormal.dot(worldUp);
+          if (dot < lowestDot) {
+            lowestDot = dot;
+            bottomFaceValue = fn.value;
+          }
+        });
+        return bottomFaceValue;
+      } else {
+        let highestDot = -Infinity;
+        let topFaceValue = 1;
+        dieObj.faceNormals.forEach(fn => {
+          const worldNormal = fn.normal.clone().applyQuaternion(quat);
+          const dot = worldNormal.dot(worldUp);
+          if (dot > highestDot) {
+            highestDot = dot;
+            topFaceValue = fn.value;
+          }
+        });
+        return topFaceValue;
+      }
+    }
+
+    /** Dispara uma rolagem na mesa 3D */
+    function triggerRoll(overrideOptions = null) {
+      if (state.isRolling) return;
+
+      if (state.activeTab !== 'table') {
+        switchMainTab('table');
+      }
+
+      clearActiveDice();
+
+      const dieType = overrideOptions?.dieType || state.dieType;
+      const mode = overrideOptions?.mode || state.rollMode;
+      const modifier = overrideOptions?.modifier !== undefined ? overrideOptions.modifier : state.modifier;
+      const customLabel = overrideOptions?.customLabel || null;
+      const count = (mode === 'advantage' || mode === 'disadvantage')
+        ? (overrideOptions?.quantity || 2)
+        : (overrideOptions?.quantity || state.quantity);
+
+      activeRollConfig = { mode, modifier, dieType, count, customLabel };
+
+      state.isRolling = true;
+      settleFrames = 0;
+      rollStartTime = performance.now();
+
+      document.getElementById('btn-roll').disabled = true;
+      document.getElementById('result-overlay').classList.add('hidden');
+
+      if (state.autoHideUI) {
+        setDockCollapsed(true);
+      }
+
+      for (let i = 0; i < count; i++) {
+        activeDice.push(createSingleDie(dieType, state.diceColor, i, count));
+      }
+    }
+
+    /** Interpreta fórmulas textuais (ex: "2d8+2", "1d100") vindas da ficha e rola na mesa */
+    function rollFormulaOnTable(formulaStr, labelTitle = 'Rolagem da Ficha') {
+      const clean = formulaStr.replace(/\s+/g, '').toLowerCase();
+      const match = clean.match(/^(\d+)?d(4|6|8|10|12|20|100)([+-]\d+)?$/);
+
+      if (!match) {
+        showToast(`Fórmula inválida (${formulaStr}). Use ex: 2d8+2`);
+        return;
+      }
+
+      const qty = Math.min(15, Math.max(1, parseInt(match[1] || '1', 10)));
+      const dieType = 'd' + match[2];
+      const mod = parseInt(match[3] || '0', 10);
+
+      state.dieType = dieType;
+      state.quantity = qty;
+      state.rollMode = 'normal';
+      state.modifier = mod;
+      syncDiceControlsUI();
+
+      triggerRoll({
+        dieType,
+        quantity: qty,
+        mode: 'normal',
+        modifier: mod,
+        customLabel: `${labelTitle} (${formulaStr.toUpperCase()})`
+      });
+    }
+
+    /** Calcula soma, destaca maior/menor e exibe o resultado na tela */
+    function finalizeRollResults() {
+      state.isRolling = false;
+      document.getElementById('btn-roll').disabled = false;
+
+      if (state.autoHideUI && state.isDockCollapsed) {
+        setDockCollapsed(false);
+      }
+
+      const values = activeDice.map(readDieTopValue);
+      const { mode, modifier, dieType, customLabel } = activeRollConfig;
+
+      let chosenIndex = -1;
+      let baseSum = 0;
+
+      if (mode === 'advantage') {
+        const maxVal = Math.max(...values);
+        chosenIndex = values.indexOf(maxVal);
+        baseSum = maxVal;
+      } else if (mode === 'disadvantage') {
+        const minVal = Math.min(...values);
+        chosenIndex = values.indexOf(minVal);
+        baseSum = minVal;
+      } else {
+        baseSum = values.reduce((acc, v) => acc + v, 0);
+      }
+
+      const finalTotal = baseSum + modifier;
+      const modStr = modifier > 0 ? `+${modifier}` : (modifier < 0 ? `${modifier}` : '');
+      const defaultFormula = `${values.length}${dieType.toUpperCase()}${modStr}`;
+      const displayFormula = customLabel ? customLabel : defaultFormula;
+
+      const overlay = document.getElementById('result-overlay');
+      const formulaEl = document.getElementById('result-formula');
+      const modeTagEl = document.getElementById('result-mode-tag');
+      const totalEl = document.getElementById('result-total');
+      const breakdownEl = document.getElementById('result-breakdown');
+
+      formulaEl.textContent = displayFormula;
+
+      if (mode === 'advantage') {
+        modeTagEl.textContent = 'Vantagem (Maior)';
+        modeTagEl.className = 'text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        modeTagEl.classList.remove('hidden');
+      } else if (mode === 'disadvantage') {
+        modeTagEl.textContent = 'Desvantagem (Menor)';
+        modeTagEl.className = 'text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40';
+        modeTagEl.classList.remove('hidden');
+      } else {
+        modeTagEl.classList.add('hidden');
+      }
+
+      totalEl.textContent = finalTotal;
+
+      const maxFaces = parseInt(dieType.replace('d', ''), 10);
+      let badgesHtml = values.map((v, idx) => {
+        const isKept = (mode === 'normal') || (idx === chosenIndex);
+        let badgeStyle = 'bg-slate-800 text-slate-200 border-slate-600';
+
+        if (!isKept) {
+          badgeStyle = 'bg-slate-900/60 text-slate-500 border-slate-800 line-through opacity-60';
+        } else if (v === maxFaces) {
+          badgeStyle = 'bg-emerald-500/25 text-emerald-300 border-emerald-500/60 font-bold';
+        } else if (v === 1) {
+          badgeStyle = 'bg-red-500/25 text-red-300 border-red-500/60 font-bold';
+        } else if (mode !== 'normal') {
+          badgeStyle = 'bg-amber-500/25 text-amber-200 border-amber-500/60 font-bold';
+        }
+
+        return `<span class="px-2 py-0.5 rounded-md border text-xs ${badgeStyle}">${v}</span>`;
+      }).join('');
+
+      if (modifier !== 0) {
+        const modColor = modifier > 0 ? 'text-amber-300 border-amber-500/40 bg-amber-500/10' : 'text-rose-300 border-rose-500/40 bg-rose-500/10';
+        badgesHtml += `<span class="px-2 py-0.5 rounded-md border text-xs font-bold ${modColor}">${modStr}</span>`;
+      }
+
+      breakdownEl.innerHTML = badgesHtml;
+
+      overlay.classList.remove('hidden');
+      const card = overlay.firstElementChild;
+      card.classList.remove('pop-in');
+      void card.offsetWidth;
+      card.classList.add('pop-in');
+
+      state.history.unshift({
+        formula: displayFormula,
+        mode,
+        values,
+        chosenIndex,
+        modifier,
+        total: finalTotal,
+        time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+      });
+      if (state.history.length > 35) state.history.pop();
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const list = document.getElementById('history-list');
+      const badge = document.getElementById('history-badge');
+
+      if (state.history.length === 0) {
+        badge.classList.add('hidden');
+        list.innerHTML = '<p class="text-slate-500 text-center py-6">Nenhuma rolagem feita ainda.</p>';
+        return;
+      }
+
+      badge.textContent = state.history.length;
+      badge.classList.remove('hidden');
+
+      list.innerHTML = state.history.map(item => {
+        const modeBadge = item.mode === 'advantage'
+          ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-semibold ml-1">VANT</span>'
+          : item.mode === 'disadvantage'
+            ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-300 font-semibold ml-1">DESV</span>'
+            : '';
+
+        const rollsText = item.values.map((v, idx) => {
+          if (item.mode !== 'normal' && idx !== item.chosenIndex) {
+            return `<span class="line-through text-slate-600">${v}</span>`;
+          }
+          return `<span class="text-slate-300 font-semibold">${v}</span>`;
+        }).join(', ');
+
+        const modText = item.modifier !== 0 ? ` <span class="text-amber-400">(${item.modifier > 0 ? '+' : ''}${item.modifier})</span>` : '';
+
+        return `
+          <div class="bg-slate-900/75 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center flex-wrap gap-1">
+                <span class="font-bold text-amber-400 text-xs truncate">${item.formula}</span>
+                ${modeBadge}
+                <span class="text-[10px] text-slate-500">• ${item.time}</span>
+              </div>
+              <div class="text-[11px] text-slate-400 mt-0.5 truncate">[${rollsText}]${modText}</div>
+            </div>
+            <div class="text-lg font-extrabold text-white bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-700 shrink-0">
+              ${item.total}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ============================================================================
+    // 7. CONTROLES DE CÂMERA ORBITAL (MOUSE, TOUCH E ZOOM)
+    // ============================================================================
+    let isDraggingCam = false;
+    let prevPointer = { x: 0, y: 0 };
+    let spherical = new THREE.Spherical().setFromVector3(defaultCamPos);
+
+    function updateCameraFromSpherical() {
+      spherical.phi = Math.max(0.18, Math.min(Math.PI / 2.25, spherical.phi));
+      spherical.radius = Math.max(10, Math.min(28, spherical.radius));
+      camera.position.setFromSpherical(spherical);
+      camera.lookAt(0, 0, 0.4);
+    }
+
+    renderer.domElement.addEventListener('pointerdown', e => {
+      isDraggingCam = true;
+      prevPointer = { x: e.clientX, y: e.clientY };
+    });
+
+    window.addEventListener('pointermove', e => {
+      if (!isDraggingCam || state.activeTab !== 'table') return;
+      const dx = e.clientX - prevPointer.x;
+      const dy = e.clientY - prevPointer.y;
+      prevPointer = { x: e.clientX, y: e.clientY };
+
+      spherical.theta -= dx * 0.0065;
+      spherical.phi -= dy * 0.0065;
+      updateCameraFromSpherical();
+    });
+
+    window.addEventListener('pointerup', () => {
+      isDraggingCam = false;
+    });
+
+    renderer.domElement.addEventListener('wheel', e => {
+      if (state.activeTab !== 'table') return;
+      spherical.radius += e.deltaY * 0.01;
+      updateCameraFromSpherical();
+    }, { passive: true });
+
+    // ============================================================================
+    // 8. RENDERIZAÇÃO DAS FICHAS & REGRAS DE ROLAGEM
+    // ============================================================================
+    function renderCampaignAndCharacterSelectors() {
+      const campSelect = document.getElementById('select-campaign');
+      const charSelect = document.getElementById('select-character');
+
+      campSelect.innerHTML = state.campaigns.map(c =>
+        `<option value="${c.id}" ${c.id === state.activeCampaignId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`
+      ).join('');
+
+      const activeCamp = getActiveCampaign();
+      if (!activeCamp || activeCamp.sheets.length === 0) {
+        charSelect.innerHTML = '<option value="">Nenhuma ficha nesta campanha</option>';
+      } else {
+        charSelect.innerHTML = activeCamp.sheets.map(s =>
+          `<option value="${s.id}" ${s.id === state.activeSheetId ? 'selected' : ''}>${escapeHtml(s.name)} (${s.system === 'ordem' ? 'Ordem' : 'Livre'})</option>`
+        ).join('');
+      }
+      updateTopSheetBadge();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderActiveSheet() {
+      renderCampaignAndCharacterSelectors();
+      const containerEl = document.getElementById('active-sheet-container');
+      const sheet = getActiveSheet();
+
+      if (!sheet) {
+        containerEl.innerHTML = `
+          <div class="glass-panel rounded-3xl p-8 text-center space-y-3">
+            <i class="fa-solid fa-scroll text-4xl text-slate-600"></i>
+            <h3 class="font-rpg text-lg font-bold text-slate-200">Nenhuma ficha selecionada</h3>
+            <p class="text-xs text-slate-400">Clique no botão <strong>+ Ficha</strong> acima para criar seu personagem.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const systemBadge = sheet.system === 'ordem'
+        ? '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-purple-500/20 text-purple-300 border border-purple-500/40"><i class="fa-solid fa-eye mr-1"></i>Ordem Paranormal</span>'
+        : '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"><i class="fa-solid fa-cubes mr-1"></i>Sistema Livre</span>';
+
+      if (!Array.isArray(sheet.inventory)) sheet.inventory = [];
+
+      const detailsHtml = sheet.details.map((det, idx) => `
+        <div class="bg-slate-900/75 border border-slate-800 rounded-xl px-3 py-2 flex flex-col">
+          <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">${escapeHtml(det.label)}</span>
+          <input type="text" data-detail-idx="${idx}" value="${escapeHtml(det.value)}" class="sheet-detail-input bg-transparent text-xs sm:text-sm font-bold text-white focus:outline-none focus:text-amber-300 mt-0.5" />
+        </div>
+      `).join('');
+
+      const barsHtml = sheet.bars.map((bar, idx) => {
+        const pct = bar.max > 0 ? Math.max(0, Math.min(100, (bar.current / bar.max) * 100)) : 0;
+        return `
+          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${bar.color}"></span>
+                <span class="text-xs font-bold text-slate-200 truncate">${escapeHtml(bar.label)}</span>
+              </div>
+              <div class="flex items-center gap-1 text-xs font-extrabold">
+                <input type="number" data-bar-idx="${idx}" data-bar-field="current" value="${bar.current}" class="sheet-bar-input w-12 text-right bg-slate-800/90 border border-slate-700 rounded-lg px-1.5 py-0.5 text-white focus:outline-none focus:border-amber-500" />
+                <span class="text-slate-500">/</span>
+                <input type="number" data-bar-idx="${idx}" data-bar-field="max" value="${bar.max}" class="sheet-bar-input w-12 text-left bg-slate-800/90 border border-slate-700 rounded-lg px-1.5 py-0.5 text-slate-300 focus:outline-none focus:border-amber-500" />
+                <button data-remove-bar="${idx}" title="Remover Barra" class="text-slate-600 hover:text-rose-400 ml-1 p-0.5">
+                  <i class="fa-solid fa-xmark text-[11px]"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800/80">
+              <div class="h-full transition-all duration-300 rounded-full" style="width: ${pct}%; background-color: ${bar.color}"></div>
+            </div>
+
+            <div class="flex items-center justify-between gap-1 pt-0.5">
+              <div class="flex items-center gap-1">
+                <button data-bar-delta="-5" data-bar-idx="${idx}" class="btn-bar-delta px-2 py-1 rounded-lg bg-slate-800 hover:bg-rose-950/80 text-rose-300 text-[11px] font-bold border border-slate-700/70">-5</button>
+                <button data-bar-delta="-1" data-bar-idx="${idx}" class="btn-bar-delta px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-950/80 text-rose-300 text-[11px] font-bold border border-slate-700/70">-1</button>
+              </div>
+              <div class="flex items-center gap-1">
+                <button data-bar-delta="1" data-bar-idx="${idx}" class="btn-bar-delta px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-emerald-950/80 text-emerald-300 text-[11px] font-bold border border-slate-700/70">+1</button>
+                <button data-bar-delta="5" data-bar-idx="${idx}" class="btn-bar-delta px-2 py-1 rounded-lg bg-slate-800 hover:bg-emerald-950/80 text-emerald-300 text-[11px] font-bold border border-slate-700/70">+5</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const attrsHtml = sheet.attributes.map((attr, idx) => {
+        const rollHint = sheet.system === 'ordem'
+          ? (attr.value <= 0 ? '2d20 (Menor)' : `${attr.value}d20 (Maior)`)
+          : `1d20${attr.value >= 0 ? '+' + attr.value : attr.value}`;
+
+        return `
+          <div class="bg-slate-900/85 border border-slate-800 hover:border-amber-500/40 rounded-2xl p-3 flex flex-col items-center justify-between text-center transition relative group">
+            <button data-remove-attr="${idx}" title="Remover Atributo" class="absolute top-1.5 right-2 text-slate-600 hover:text-rose-400 opacity-60 group-hover:opacity-100">
+              <i class="fa-solid fa-xmark text-[10px]"></i>
+            </button>
+            <span class="text-[11px] font-extrabold tracking-widest text-amber-400 uppercase">${escapeHtml(attr.id)}</span>
+            <span class="text-[10px] text-slate-400 truncate max-w-full">${escapeHtml(attr.name)}</span>
+
+            <input type="number" data-attr-idx="${idx}" value="${attr.value}" class="sheet-attr-input w-14 text-center text-2xl font-black text-white bg-slate-800/80 border border-slate-700 rounded-xl my-2 py-1 focus:outline-none focus:border-amber-500" />
+
+            <button data-roll-attr="${idx}" class="btn-roll-attr w-full py-1.5 px-2 rounded-xl bg-amber-500/15 hover:bg-amber-500 hover:text-slate-950 text-amber-300 border border-amber-500/35 text-[11px] font-bold flex items-center justify-center gap-1 transition">
+              <i class="fa-solid fa-dice-d20"></i>
+              <span>${rollHint}</span>
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      const filteredSkills = sheet.skills
+        .map((sk, originalIdx) => ({ ...sk, originalIdx }))
+        .filter(sk => sk.name.toLowerCase().includes(state.skillSearchQuery.toLowerCase()));
+
+      const skillsHtml = filteredSkills.length > 0 ? filteredSkills.map(sk => {
+        const totalBonus = (Number(sk.training) || 0) + (Number(sk.bonus) || 0);
+        const attrOptions = sheet.attributes.map(a =>
+          `<option value="${escapeHtml(a.id)}" ${sk.attr === a.id ? 'selected' : ''}>${escapeHtml(a.id)}</option>`
+        ).join('');
+
+        return `
+          <div class="bg-slate-900/75 border border-slate-800/90 rounded-xl p-2 sm:px-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-[135px] flex-1">
+              <button data-roll-skill="${sk.originalIdx}" class="btn-roll-skill px-2.5 py-1.5 rounded-lg bg-purple-600/25 hover:bg-purple-500 text-purple-200 hover:text-white border border-purple-500/40 text-xs font-bold flex items-center gap-1.5 transition shrink-0">
+                <i class="fa-solid fa-dice-d20"></i>
+                <span>+${totalBonus}</span>
+              </button>
+              <span class="text-xs sm:text-sm font-semibold text-slate-100 truncate">${escapeHtml(sk.name)}</span>
+            </div>
+
+            <div class="flex items-center gap-1.5 w-full sm:w-auto justify-end">
+              <select data-skill-idx="${sk.originalIdx}" data-skill-field="attr" class="sheet-skill-select bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-[11px] font-bold text-amber-300 focus:outline-none">
+                ${attrOptions}
+              </select>
+
+              <select data-skill-idx="${sk.originalIdx}" data-skill-field="training" class="sheet-skill-select bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-200 focus:outline-none">
+                <option value="0" ${Number(sk.training) === 0 ? 'selected' : ''}>Destreinado (+0)</option>
+                <option value="5" ${Number(sk.training) === 5 ? 'selected' : ''}>Treinado (+5)</option>
+                <option value="10" ${Number(sk.training) === 10 ? 'selected' : ''}>Veterano (+10)</option>
+                <option value="15" ${Number(sk.training) === 15 ? 'selected' : ''}>Expert (+15)</option>
+              </select>
+
+              <div class="flex items-center bg-slate-800 border border-slate-700 rounded-lg px-1.5 py-0.5" title="Outros bônus">
+                <span class="text-[10px] text-slate-400 mr-0.5">+</span>
+                <input type="number" data-skill-idx="${sk.originalIdx}" value="${sk.bonus}" class="sheet-skill-bonus w-8 bg-transparent text-center text-[11px] font-bold text-white focus:outline-none" />
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('') : `<p class="text-xs text-slate-500 text-center py-4">Nenhuma perícia encontrada.</p>`;
+
+      const powersHtml = sheet.powers.length > 0 ? sheet.powers.map((pwr, idx) => `
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 flex flex-col justify-between gap-2">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center flex-wrap gap-1.5">
+                <h4 class="text-xs sm:text-sm font-bold text-white">${escapeHtml(pwr.name)}</h4>
+                ${pwr.cost ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-semibold">${escapeHtml(pwr.cost)}</span>` : ''}
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1 leading-relaxed">${escapeHtml(pwr.description)}</p>
+            </div>
+            <button data-remove-power="${idx}" title="Remover Poder" class="text-slate-600 hover:text-rose-400 p-1">
+              <i class="fa-solid fa-trash-can text-xs"></i>
+            </button>
+          </div>
+          ${pwr.formula ? `
+            <div class="pt-1.5 border-t border-slate-800/80 flex justify-end">
+              <button data-roll-power="${idx}" class="btn-roll-power px-3 py-1.5 rounded-xl bg-red-600/25 hover:bg-red-600 text-red-200 hover:text-white border border-red-500/40 text-xs font-bold flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-dice"></i>
+                <span>Rolar ${escapeHtml(pwr.formula.toUpperCase())}</span>
+              </button>
+            </div>
+          ` : ''}
+        </div>
+      `).join('') : `<p class="text-xs text-slate-500 text-center py-4">Nenhum poder, ritual ou ataque adicionado.</p>`;
+
+      const inventoryHtml = sheet.inventory.length > 0 ? sheet.inventory.map((item, idx) => {
+        const iconClass = item.icon || 'fa-box-open';
+        return `
+          <div class="bg-slate-900/80 border border-slate-800 hover:border-slate-700 rounded-2xl overflow-hidden transition">
+            <div data-toggle-inv="${idx}" class="inv-row-header p-2.5 sm:px-3.5 flex items-center justify-between gap-2.5 cursor-pointer select-none hover:bg-slate-800/40 transition">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-300 shrink-0">
+                  <i class="fa-solid ${escapeHtml(iconClass)} text-xs sm:text-sm"></i>
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs sm:text-sm font-bold text-slate-100 truncate">${escapeHtml(item.name)}</span>
+                    ${item.qty > 1 ? `<span class="text-[10px] font-extrabold px-1.5 py-0.2 rounded bg-slate-800 text-amber-300 border border-slate-700 shrink-0">x${item.qty}</span>` : ''}
+                  </div>
+                  ${item.slots ? `<div class="text-[10px] text-slate-400 truncate">${escapeHtml(item.slots)}</div>` : ''}
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0 text-slate-400">
+                <i id="inv-chevron-${idx}" class="fa-solid fa-chevron-down text-[11px] transition-transform duration-200"></i>
+              </div>
+            </div>
+
+            <div id="inv-details-${idx}" class="hidden px-3.5 pb-3 pt-2 border-t border-slate-800/80 bg-slate-950/40 space-y-2.5">
+              <p class="text-xs text-slate-300 leading-relaxed whitespace-pre-line">${item.description ? escapeHtml(item.description) : '<span class="italic text-slate-500">Sem descrição adicional.</span>'}</p>
+              <div class="flex items-center justify-between gap-2 pt-1">
+                <div class="flex items-center gap-1">
+                  <button data-inv-qty="-1" data-inv-idx="${idx}" class="btn-inv-qty px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-bold border border-slate-700">-1 Qtd</button>
+                  <button data-inv-qty="1" data-inv-idx="${idx}" class="btn-inv-qty px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-bold border border-slate-700">+1 Qtd</button>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button data-edit-inv="${idx}" class="btn-edit-inv px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 text-xs font-bold flex items-center gap-1 transition">
+                    <i class="fa-solid fa-pen text-[10px]"></i>
+                    <span>Editar</span>
+                  </button>
+                  <button data-remove-inv="${idx}" class="btn-remove-inv px-2.5 py-1 rounded-lg bg-rose-950/60 hover:bg-rose-900 text-rose-300 border border-rose-800/50 text-xs font-bold transition" title="Excluir Item">
+                    <i class="fa-solid fa-trash-can text-[10px]"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('') : `<p class="text-xs text-slate-500 text-center py-4">Inventário vazio. Clique em <strong>+ Item</strong> para adicionar equipamentos.</p>`;
+
+      containerEl.innerHTML = `
+        <div class="glass-panel rounded-3xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3.5">
+            <div class="flex-1 space-y-1">
+              <div class="flex items-center gap-2">${systemBadge}</div>
+              <input type="text" id="sheet-name-input" value="${escapeHtml(sheet.name)}" class="w-full bg-transparent font-rpg text-xl sm:text-2xl font-extrabold text-white focus:outline-none focus:text-amber-300" />
+              <input type="text" id="sheet-subtitle-input" value="${escapeHtml(sheet.subtitle)}" class="w-full bg-transparent text-xs sm:text-sm text-slate-400 focus:outline-none focus:text-slate-200" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">${detailsHtml}</div>
+        </div>
+
+        <div class="glass-panel rounded-3xl p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-rpg text-sm sm:text-base font-bold text-amber-200 flex items-center gap-2">
+              <i class="fa-solid fa-heart-pulse text-rose-500"></i> Barras de Status
+            </h3>
+            <button id="btn-add-bar" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-bold border border-slate-700 flex items-center gap-1">
+              <i class="fa-solid fa-plus"></i> Barra
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">${barsHtml}</div>
+        </div>
+
+        <div class="glass-panel rounded-3xl p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="font-rpg text-sm sm:text-base font-bold text-amber-200 flex items-center gap-2">
+                <i class="fa-solid fa-dna text-amber-400"></i> Atributos
+              </h3>
+              <p class="text-[11px] text-slate-400">Clique no botão do atributo para rolar direto na Mesa 3D.</p>
+            </div>
+            <button id="btn-add-attr" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-bold border border-slate-700 flex items-center gap-1">
+              <i class="fa-solid fa-plus"></i> Atributo
+            </button>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">${attrsHtml}</div>
+        </div>
+
+        <div class="glass-panel rounded-3xl p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-rpg text-sm sm:text-base font-bold text-amber-200 flex items-center gap-2">
+              <i class="fa-solid fa-wand-sparkles text-purple-400"></i> Poderes, Rituais & Ataques
+            </h3>
+            <button id="btn-add-power" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-bold border border-slate-700 flex items-center gap-1">
+              <i class="fa-solid fa-plus"></i> Adicionar
+            </button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">${powersHtml}</div>
+        </div>
+
+        <div class="glass-panel rounded-3xl p-4 sm:p-5 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <h3 class="font-rpg text-sm sm:text-base font-bold text-amber-200 flex items-center gap-2">
+              <i class="fa-solid fa-list-check text-sky-400"></i> Perícias
+            </h3>
+            <div class="flex items-center gap-2">
+              <input type="text" id="input-skill-search" value="${escapeHtml(state.skillSearchQuery)}" placeholder="Buscar perícia..." class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500 w-full sm:w-48" />
+              <button id="btn-add-skill" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-bold border border-slate-700 flex items-center gap-1 shrink-0">
+                <i class="fa-solid fa-plus"></i> Perícia
+              </button>
+            </div>
+          </div>
+          <div class="space-y-1.5 max-h-[420px] overflow-y-auto pr-1">${skillsHtml}</div>
+        </div>
+
+        <div class="glass-panel rounded-3xl p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="font-rpg text-sm sm:text-base font-bold text-amber-200 flex items-center gap-2">
+                <i class="fa-solid fa-suitcase text-amber-400"></i> Inventário & Equipamentos
+              </h3>
+              <p class="text-[11px] text-slate-400">Toque em um item da lista para ver detalhes e editar.</p>
+            </div>
+            <button id="btn-add-inv" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-bold border border-slate-700 flex items-center gap-1 shrink-0">
+              <i class="fa-solid fa-plus"></i> Item
+            </button>
+          </div>
+          <div class="space-y-2">${inventoryHtml}</div>
+        </div>
+
+        <div class="glass-panel rounded-3xl p-4 sm:p-5 space-y-2">
+          <h3 class="font-rpg text-sm sm:text-base font-bold text-amber-200 flex items-center gap-2">
+            <i class="fa-solid fa-book-open text-emerald-400"></i> Anotações & Pistas
+          </h3>
+          <textarea id="sheet-notes-input" rows="4" placeholder="Escreva pistas, contatos, objetivos da missão..." class="w-full bg-slate-900/80 border border-slate-800 rounded-2xl p-3 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-amber-500">${escapeHtml(sheet.notes)}</textarea>
+        </div>
+      `;
+
+      bindActiveSheetEvents(sheet);
+    }
+
+    function bindActiveSheetEvents(sheet) {
+      document.getElementById('sheet-name-input').addEventListener('input', e => {
+        sheet.name = e.target.value;
+        saveAppStorage();
+        renderCampaignAndCharacterSelectors();
+      });
+
+      document.getElementById('sheet-subtitle-input').addEventListener('input', e => {
+        sheet.subtitle = e.target.value;
+        saveAppStorage();
+      });
+
+      document.querySelectorAll('.sheet-detail-input').forEach(inp => {
+        inp.addEventListener('input', e => {
+          const idx = Number(e.target.dataset.detailIdx);
+          sheet.details[idx].value = e.target.value;
+          saveAppStorage();
+        });
+      });
+
+      document.querySelectorAll('.sheet-bar-input').forEach(inp => {
+        inp.addEventListener('change', e => {
+          const idx = Number(e.target.dataset.barIdx);
+          const field = e.target.dataset.barField;
+          sheet.bars[idx][field] = parseInt(e.target.value, 10) || 0;
+          saveAppStorage();
+          renderActiveSheet();
+        });
+      });
+
+      document.querySelectorAll('.btn-bar-delta').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.barIdx);
+          const delta = Number(btn.dataset.barDelta);
+          sheet.bars[idx].current = Math.max(0, sheet.bars[idx].current + delta);
+          saveAppStorage();
+          renderActiveSheet();
+        });
+      });
+
+      document.querySelectorAll('[data-remove-bar]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.removeBar);
+          sheet.bars.splice(idx, 1);
+          saveAppStorage();
+          renderActiveSheet();
+        });
+      });
+
+      document.querySelectorAll('.sheet-attr-input').forEach(inp => {
+        inp.addEventListener('change', e => {
+          const idx = Number(e.target.dataset.attrIdx);
+          sheet.attributes[idx].value = parseInt(e.target.value, 10) || 0;
+          saveAppStorage();
+          renderActiveSheet();
+        });
+      });
+
+      document.querySelectorAll('.btn-roll-attr').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.rollAttr);
+          const attr = sheet.attributes[idx];
+          rollAttributeOnTable(sheet, attr, 0, `Teste de ${attr.name} (${attr.id})`);
+        });
+      });
+
+      document.querySelectorAll('[data-remove-attr]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.removeAttr);
+          sheet.attributes.splice(idx, 1);
+          saveAppStorage();
+          renderActiveSheet();
+        });
+      });
+
+      const searchInp = document.getElementById('input-skill-search');
+      if (searchInp) {
+        searchInp.addEventListener('input', e => {
+          state.skillSearchQuery = e.target.value;
+          renderActiveSheet();
+          const newInp = document.getElementById('input-skill-search');
+          newInp.focus();
+          newInp.setSelectionRange(newInp.value.length, newInp.value.length);
+        });
+      }
+
+      document.querySelectorAll('.sheet-skill-select').forEach(sel => {
+        sel.addEventListener('change', e => {
+          const idx = Number(e.target.dataset.skillIdx);
+          const field = e.target.dataset.skillField;
+          sheet.skills[idx][field] = field === 'training' ? Number(e.target.value) : e.target.value;
+          saveAppStorage();
+          renderActiveSheet();
+        });
+      });
+
+      document.querySelectorAll('.sheet-skill-bonus').forEach(inp => {
+        inp.addEventListener('change', e => {
+          const idx = Number(e.target.dataset.skillIdx);
+          sheet.skills[idx].bonus = parseInt(e.target.value, 10) || 0;
+          saveAppStorage();
+          renderActiveSheet();
+        });
+      });
+
+      document.querySelectorAll('.btn-roll-skill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.rollSkill);
+          const sk = sheet.skills[idx];
+          const attr = sheet.attributes.find(a => a.id === sk.attr) || { id: sk.attr, name: sk.attr, value: 1 };
+          const totalBonus = (Number(sk.training) || 0) + (Number(sk.bonus) || 0);
+          rollAttributeOnTable(sheet, attr, totalBonus, `${sk.name} (${attr.id})`);
+        });
+      });
+
+      document.querySelectorAll('.btn-roll-power').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.rollPower);
+          const pwr = sheet.powers[idx];
+          rollFormulaOnTable(pwr.formula, pwr.name);
+        });
+      });
+
+      document.querySelectorAll('[data-remove-power]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.removePower);
+          sheet.powers.splice(idx, 1);
+          saveAppStorage();
+          renderActiveSheet();
+        });
+      });
+
+      document.getElementById('sheet-notes-input').addEventListener('input', e => {
+        sheet.notes = e.target.value;
+        saveAppStorage();
+      });
+
+      document.querySelectorAll('.inv-row-header').forEach(header => {
+        header.addEventListener('click', () => {
+          const idx = header.dataset.toggleInv;
+          const detailsEl = document.getElementById(`inv-details-${idx}`);
+          const chevEl = document.getElementById(`inv-chevron-${idx}`);
+          const isHidden = detailsEl.classList.contains('hidden');
+          detailsEl.classList.toggle('hidden');
+          chevEl.style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
+        });
+      });
+
+      document.querySelectorAll('.btn-inv-qty').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const idx = Number(btn.dataset.invIdx);
+          const delta = Number(btn.dataset.invQty);
+          sheet.inventory[idx].qty = Math.max(1, (Number(sheet.inventory[idx].qty) || 1) + delta);
+          saveAppStorage();
+          renderActiveSheet();
+          const detailsEl = document.getElementById(`inv-details-${idx}`);
+          const chevEl = document.getElementById(`inv-chevron-${idx}`);
+          if (detailsEl) detailsEl.classList.remove('hidden');
+          if (chevEl) chevEl.style.transform = 'rotate(180deg)';
+        });
+      });
+
+      document.querySelectorAll('.btn-edit-inv').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const idx = Number(btn.dataset.editInv);
+          openAddModuleModal('inventory', sheet, idx);
+        });
+      });
+
+      document.querySelectorAll('.btn-remove-inv').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const idx = Number(btn.dataset.removeInv);
+          sheet.inventory.splice(idx, 1);
+          saveAppStorage();
+          renderActiveSheet();
+          showToast('Item removido do inventário.');
+        });
+      });
+
+      document.getElementById('btn-add-bar').addEventListener('click', () => openAddModuleModal('bar', sheet));
+      document.getElementById('btn-add-attr').addEventListener('click', () => openAddModuleModal('attr', sheet));
+      document.getElementById('btn-add-power').addEventListener('click', () => openAddModuleModal('power', sheet));
+      document.getElementById('btn-add-skill').addEventListener('click', () => openAddModuleModal('skill', sheet));
+      document.getElementById('btn-add-inv').addEventListener('click', () => openAddModuleModal('inventory', sheet, null));
+    }
+
+    /** Executa rolagem de atributo ou perícia seguindo as regras do sistema da ficha */
+    function rollAttributeOnTable(sheet, attr, extraModifier, label) {
+      if (sheet.system === 'ordem') {
+        const val = Number(attr.value) || 0;
+        const isZeroOrNeg = val <= 0;
+        const qty = isZeroOrNeg ? 2 : Math.min(10, val);
+        const mode = isZeroOrNeg ? 'disadvantage' : 'advantage';
+
+        state.dieType = 'd20';
+        state.quantity = qty;
+        state.rollMode = mode;
+        state.modifier = extraModifier;
+        syncDiceControlsUI();
+
+        triggerRoll({
+          dieType: 'd20',
+          quantity: qty,
+          mode,
+          modifier: extraModifier,
+          customLabel: `${label} ${extraModifier ? (extraModifier > 0 ? '+' + extraModifier : extraModifier) : ''}`
+        });
+      } else {
+        const totalMod = (Number(attr.value) || 0) + extraModifier;
+        state.dieType = 'd20';
+        state.quantity = 1;
+        state.rollMode = 'normal';
+        state.modifier = totalMod;
+        syncDiceControlsUI();
+
+        triggerRoll({
+          dieType: 'd20',
+          quantity: 1,
+          mode: 'normal',
+          modifier: totalMod,
+          customLabel: `${label} (${totalMod >= 0 ? '+' + totalMod : totalMod})`
+        });
+      }
+    }
+
+    // ============================================================================
+    // 9. MODAIS DE CRIAÇÃO E EDIÇÃO (MÓDULOS, FICHAS E CAMPANHAS)
+    // ============================================================================
+    let currentModuleContext = null;
+
+    const INVENTORY_ICONS = [
+      { icon: 'fa-gun', label: 'Pistola' },
+      { icon: 'fa-khanda', label: 'Espada / Faca' },
+      { icon: 'fa-drumstick-bite', label: 'Coxa de Frango' },
+      { icon: 'fa-kit-medical', label: 'Kit Médico' },
+      { icon: 'fa-gears', label: 'Sucata / Engren.' },
+      { icon: 'fa-skull', label: 'Caveira' },
+      { icon: 'fa-cross', label: 'Cruz' },
+      { icon: 'fa-fire-flame-curved', label: 'Tocha' },
+      { icon: 'fa-lightbulb', label: 'Lanterna' },
+      { icon: 'fa-box-open', label: 'Mochila / Caixa' },
+      { icon: 'fa-shield-halved', label: 'Escudo / Colete' },
+      { icon: 'fa-book-skull', label: 'Grimório' }
+    ];
+
+    function openAddModuleModal(type, sheet, editIndex = null) {
+      currentModuleContext = { type, sheet, editIndex };
+      const modal = document.getElementById('modal-add-module');
+      const titleEl = document.getElementById('modal-module-title');
+      const bodyEl = document.getElementById('modal-module-body');
+      const confirmBtn = document.getElementById('btn-confirm-module');
+      confirmBtn.textContent = editIndex !== null ? 'Salvar Alterações' : 'Adicionar';
+
+      if (type === 'bar') {
+        titleEl.textContent = 'Nova Barra de Status';
+        bodyEl.innerHTML = `
+          <div>
+            <label class="text-xs font-semibold text-slate-300 block mb-1">Nome da Barra</label>
+            <input type="text" id="mod-bar-label" placeholder="Ex: Mana, Fôlego, Munição..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-xs font-semibold text-slate-300 block mb-1">Valor Máximo</label>
+              <input type="number" id="mod-bar-max" value="15" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-slate-300 block mb-1">Cor da Barra</label>
+              <input type="color" id="mod-bar-color" value="#10b981" class="w-full h-10 bg-slate-900 border border-slate-700 rounded-xl px-2 py-1 cursor-pointer" />
+            </div>
+          </div>
+        `;
+      } else if (type === 'attr') {
+        titleEl.textContent = 'Novo Atributo';
+        bodyEl.innerHTML = `
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="text-xs font-semibold text-slate-300 block mb-1">Sigla</label>
+              <input type="text" id="mod-attr-id" maxlength="4" placeholder="Ex: SOR" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white uppercase" />
+            </div>
+            <div class="col-span-2">
+              <label class="text-xs font-semibold text-slate-300 block mb-1">Nome Completo</label>
+              <input type="text" id="mod-attr-name" placeholder="Ex: Sorte" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+            </div>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-300 block mb-1">Valor Inicial</label>
+            <input type="number" id="mod-attr-val" value="1" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+          </div>
+        `;
+      } else if (type === 'power') {
+        titleEl.textContent = 'Novo Poder, Ritual ou Ataque';
+        bodyEl.innerHTML = `
+          <div>
+            <label class="text-xs font-semibold text-slate-300 block mb-1">Nome</label>
+            <input type="text" id="mod-pwr-name" placeholder="Ex: Eletrocussão, Revólver..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-xs font-semibold text-slate-300 block mb-1">Custo / Tipo</label>
+              <input type="text" id="mod-pwr-cost" placeholder="Ex: 2 PE, Ação Padrão" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-slate-300 block mb-1">Fórmula de Dado (Opcional)</label>
+              <input type="text" id="mod-pwr-formula" placeholder="Ex: 3d6+2" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+            </div>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-300 block mb-1">Descrição / Efeito</label>
+            <textarea id="mod-pwr-desc" rows="2" placeholder="Descreva os efeitos..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"></textarea>
+          </div>
+        `;
+      } else if (type === 'skill') {
+        titleEl.textContent = 'Nova Perícia';
+        const attrOpts = sheet.attributes.map(a => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.id)} (${escapeHtml(a.name)})</option>`).join('');
+        bodyEl.innerHTML = `
+          <div>
+            <label class="text-xs font-semibold text-slate-300 block mb-1">Nome da Perícia</label>
+            <input type="text" id="mod-sk-name" placeholder="Ex: Arcanismo, Condução..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-xs font-semibold text-slate-300 block mb-1">Atributo Base</label>
+              <select id="mod-sk-attr" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">${attrOpts}</select>
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-slate-300 block mb-1">Bônus Inicial</label>
+              <input type="number" id="mod-sk-bonus" value="5" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+            </div>
+          </div>
+        `;
+      } else if (type === 'inventory') {
+        const existing = editIndex !== null ? sheet.inventory[editIndex] : null;
+        titleEl.textContent = existing ? 'Editar Item do Inventário' : 'Novo Item no Inventário';
+        const selectedIcon = existing?.icon || 'fa-box-open';
+
+        const iconPickerHtml = INVENTORY_ICONS.map(ic => `
+          <label class="cursor-pointer">
+            <input type="radio" name="mod-inv-icon" value="${ic.icon}" ${ic.icon === selectedIcon ? 'checked' : ''} class="peer hidden" />
+            <div class="p-2 rounded-xl border border-slate-700 bg-slate-900 peer-checked:border-amber-500 peer-checked:bg-amber-500/20 peer-checked:text-amber-300 text-slate-400 flex flex-col items-center justify-center gap-1 transition" title="${ic.label}">
+              <i class="fa-solid ${ic.icon} text-sm"></i>
+              <span class="text-[9px] truncate max-w-full">${ic.label}</span>
+            </div>
+          </label>
+        `).join('');
+
+        bodyEl.innerHTML = `
+          <div>
+            <label class="text-xs font-semibold text-slate-300 block mb-1.5">Ícone do Item</label>
+            <div class="grid grid-cols-4 sm:grid-cols-6 gap-1.5">${iconPickerHtml}</div>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-300 block mb-1">Nome do Item</label>
+            <input type="text" id="mod-inv-name" value="${existing ? escapeHtml(existing.name) : ''}" placeholder="Ex: Pistola 9mm, Pé de Cabra, Amuleto..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="text-xs font-semibold text-slate-300 block mb-1">Quantidade</label>
+              <input type="number" id="mod-inv-qty" min="1" value="${existing ? existing.qty : 1}" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+            </div>
+            <div class="col-span-2">
+              <label class="text-xs font-semibold text-slate-300 block mb-1">Espaço / Categoria / Peso</label>
+              <input type="text" id="mod-inv-slots" value="${existing ? escapeHtml(existing.slots) : ''}" placeholder="Ex: 1 Espaço • Cat. I" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+            </div>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-300 block mb-1">Detalhes / Descrição</label>
+            <textarea id="mod-inv-desc" rows="3" placeholder="Efeitos, munição, regras ou aparência..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">${existing ? escapeHtml(existing.description) : ''}</textarea>
+          </div>
+        `;
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeAddModuleModal() {
+      const modal = document.getElementById('modal-add-module');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      currentModuleContext = null;
+    }
+
+    document.getElementById('btn-confirm-module').addEventListener('click', () => {
+      if (!currentModuleContext) return;
+      const { type, sheet, editIndex } = currentModuleContext;
+
+      if (type === 'bar') {
+        const label = document.getElementById('mod-bar-label').value.trim() || 'Recurso';
+        const max = parseInt(document.getElementById('mod-bar-max').value, 10) || 10;
+        const color = document.getElementById('mod-bar-color').value || '#10b981';
+        sheet.bars.push({ id: 'bar_' + Date.now(), label, current: max, max, color });
+      } else if (type === 'attr') {
+        const id = (document.getElementById('mod-attr-id').value.trim() || 'ATR').toUpperCase();
+        const name = document.getElementById('mod-attr-name').value.trim() || id;
+        const value = parseInt(document.getElementById('mod-attr-val').value, 10) || 0;
+        sheet.attributes.push({ id, name, value });
+      } else if (type === 'power') {
+        const name = document.getElementById('mod-pwr-name').value.trim() || 'Habilidade';
+        const cost = document.getElementById('mod-pwr-cost').value.trim();
+        const formula = document.getElementById('mod-pwr-formula').value.trim();
+        const description = document.getElementById('mod-pwr-desc').value.trim();
+        sheet.powers.push({ id: 'pwr_' + Date.now(), name, cost, formula, description });
+      } else if (type === 'skill') {
+        const name = document.getElementById('mod-sk-name').value.trim() || 'Perícia';
+        const attr = document.getElementById('mod-sk-attr').value || (sheet.attributes[0]?.id || 'INT');
+        const bonus = parseInt(document.getElementById('mod-sk-bonus').value, 10) || 0;
+        sheet.skills.push({ name, attr, training: 0, bonus });
+      } else if (type === 'inventory') {
+        const icon = document.querySelector('input[name="mod-inv-icon"]:checked')?.value || 'fa-box-open';
+        const name = document.getElementById('mod-inv-name').value.trim() || 'Item sem nome';
+        const qty = Math.max(1, parseInt(document.getElementById('mod-inv-qty').value, 10) || 1);
+        const slots = document.getElementById('mod-inv-slots').value.trim();
+        const description = document.getElementById('mod-inv-desc').value.trim();
+
+        if (editIndex !== null && sheet.inventory[editIndex]) {
+          sheet.inventory[editIndex] = { ...sheet.inventory[editIndex], icon, name, qty, slots, description };
+        } else {
+          sheet.inventory.push({ id: 'inv_' + Date.now(), icon, name, qty, slots, description });
+        }
+      }
+
+      saveAppStorage();
+      renderActiveSheet();
+      if (type === 'inventory' && editIndex !== null) {
+        const detailsEl = document.getElementById(`inv-details-${editIndex}`);
+        const chevEl = document.getElementById(`inv-chevron-${editIndex}`);
+        if (detailsEl) detailsEl.classList.remove('hidden');
+        if (chevEl) chevEl.style.transform = 'rotate(180deg)';
+      }
+      closeAddModuleModal();
+      showToast(editIndex !== null ? 'Item atualizado!' : 'Adicionado à ficha!');
+    });
+
+    document.getElementById('btn-close-module-modal').addEventListener('click', closeAddModuleModal);
+    document.getElementById('btn-cancel-module').addEventListener('click', closeAddModuleModal);
+
+    // ============================================================================
+    // 10. EVENTOS DA INTERFACE & NAVEGAÇÃO
+    // ============================================================================
+    let toastTimeout = null;
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      document.getElementById('toast-msg').textContent = msg;
+      box.classList.remove('opacity-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        box.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    function switchMainTab(tab) {
+      state.activeTab = tab;
+      const tabTableBtn = document.getElementById('nav-tab-table');
+      const tabSheetsBtn = document.getElementById('nav-tab-sheets');
+      const viewTable = document.getElementById('view-table');
+      const viewSheets = document.getElementById('view-sheets');
+      const tableTopActions = document.getElementById('table-top-actions');
+
+      if (tab === 'table') {
+        tabTableBtn.className = 'px-3.5 py-1.5 sm:px-5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all bg-amber-500 text-slate-950 shadow-md';
+        tabSheetsBtn.className = 'px-3.5 py-1.5 sm:px-5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all text-slate-300 hover:text-white hover:bg-slate-800/70';
+        viewTable.classList.remove('hidden');
+        viewSheets.classList.add('hidden');
+        tableTopActions.classList.remove('hidden');
+      } else {
+        tabSheetsBtn.className = 'px-3.5 py-1.5 sm:px-5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all bg-amber-500 text-slate-950 shadow-md';
+        tabTableBtn.className = 'px-3.5 py-1.5 sm:px-5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all text-slate-300 hover:text-white hover:bg-slate-800/70';
+        viewSheets.classList.remove('hidden');
+        viewTable.classList.add('hidden');
+        tableTopActions.classList.add('hidden');
+        renderActiveSheet();
+      }
+    }
+
+    document.getElementById('nav-tab-table').addEventListener('click', () => switchMainTab('table'));
+    document.getElementById('nav-tab-sheets').addEventListener('click', () => switchMainTab('sheets'));
+
+    document.getElementById('select-campaign').addEventListener('change', e => {
+      state.activeCampaignId = e.target.value;
+      const camp = getActiveCampaign();
+      state.activeSheetId = camp?.sheets[0]?.id || null;
+      saveAppStorage();
+      renderActiveSheet();
+    });
+
+    document.getElementById('select-character').addEventListener('change', e => {
+      state.activeSheetId = e.target.value;
+      saveAppStorage();
+      renderActiveSheet();
+    });
+
+    document.getElementById('btn-new-campaign').addEventListener('click', () => {
+      const m = document.getElementById('modal-new-campaign');
+      document.getElementById('new-campaign-name').value = '';
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    });
+    document.getElementById('btn-cancel-campaign').addEventListener('click', () => {
+      document.getElementById('modal-new-campaign').classList.add('hidden');
+    });
+    document.getElementById('btn-confirm-campaign').addEventListener('click', () => {
+      const name = document.getElementById('new-campaign-name').value.trim() || 'Nova Campanha';
+      const newCampId = 'camp_' + Date.now();
+      const firstSheet = createOrdemTemplateSheet('Agente Iniciante', newCampId);
+      state.campaigns.push({ id: newCampId, name, sheets: [firstSheet] });
+      state.activeCampaignId = newCampId;
+      state.activeSheetId = firstSheet.id;
+      saveAppStorage();
+      renderActiveSheet();
+      document.getElementById('modal-new-campaign').classList.add('hidden');
+      showToast(`Campanha "${name}" criada!`);
+    });
+
+    document.getElementById('btn-open-new-sheet-modal').addEventListener('click', () => {
+      const m = document.getElementById('modal-new-sheet');
+      document.getElementById('new-sheet-name').value = '';
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    });
+    const closeNewSheetModal = () => document.getElementById('modal-new-sheet').classList.add('hidden');
+    document.getElementById('btn-close-new-sheet-modal').addEventListener('click', closeNewSheetModal);
+    document.getElementById('btn-cancel-new-sheet').addEventListener('click', closeNewSheetModal);
+
+    document.getElementById('btn-confirm-new-sheet').addEventListener('click', () => {
+      const camp = getActiveCampaign();
+      if (!camp) return;
+      const name = document.getElementById('new-sheet-name').value.trim() || 'Novo Agente';
+      const tpl = document.querySelector('input[name="sheet-template"]:checked')?.value || 'ordem';
+      const sheet = tpl === 'ordem'
+        ? createOrdemTemplateSheet(name, camp.id)
+        : createGenericTemplateSheet(name, camp.id);
+
+      camp.sheets.push(sheet);
+      state.activeSheetId = sheet.id;
+      saveAppStorage();
+      renderActiveSheet();
+      closeNewSheetModal();
+      showToast(`Ficha "${name}" criada!`);
+    });
+
+    document.getElementById('btn-delete-sheet').addEventListener('click', () => {
+      const camp = getActiveCampaign();
+      const sheet = getActiveSheet();
+      if (!camp || !sheet) return;
+      if (camp.sheets.length <= 1) {
+        showToast('Mantenha pelo menos 1 ficha na campanha.');
+        return;
+      }
+      camp.sheets = camp.sheets.filter(s => s.id !== sheet.id);
+      state.activeSheetId = camp.sheets[0].id;
+      saveAppStorage();
+      renderActiveSheet();
+      showToast('Ficha removida.');
+    });
+
+    document.getElementById('btn-export-sheet').addEventListener('click', () => {
+      const sheet = getActiveSheet();
+      if (!sheet) return;
+      const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(sheet, null, 2));
+      const a = document.createElement('a');
+      a.setAttribute('href', dataStr);
+      a.setAttribute('download', `${sheet.name.replace(/\s+/g, '_').toLowerCase()}_ficha.json`);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast('Ficha exportada em JSON!');
+    });
+
+    document.getElementById('input-import-sheet').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const imported = JSON.parse(ev.target.result);
+          if (!imported.name || !Array.isArray(imported.bars) || !Array.isArray(imported.attributes)) {
+            throw new Error('Formato inválido');
+          }
+          const camp = getActiveCampaign();
+          imported.id = 'sheet_' + Date.now();
+          imported.campaignId = camp.id;
+          camp.sheets.push(imported);
+          state.activeSheetId = imported.id;
+          saveAppStorage();
+          renderActiveSheet();
+          showToast(`Ficha "${imported.name}" importada!`);
+        } catch (err) {
+          showToast('Arquivo JSON de ficha inválido.');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    // Controles do painel inferior (recolher / auto-ocultar)
+    const dockWrapper = document.getElementById('bottom-dock-wrapper');
+    const dockChevron = document.getElementById('dock-chevron');
+    const dockToggleLabel = document.getElementById('dock-toggle-label');
+
+    function setDockCollapsed(collapsed) {
+      state.isDockCollapsed = collapsed;
+      if (collapsed) {
+        dockWrapper.classList.add('dock-collapsed');
+        dockChevron.style.transform = 'rotate(180deg)';
+        dockToggleLabel.textContent = 'Mostrar Controles';
+      } else {
+        dockWrapper.classList.remove('dock-collapsed');
+        dockChevron.style.transform = 'rotate(0deg)';
+        dockToggleLabel.textContent = 'Ver Mesa';
+      }
+    }
+
+    document.getElementById('btn-toggle-dock').addEventListener('click', () => {
+      setDockCollapsed(!state.isDockCollapsed);
+    });
+
+    const autoHideBtn = document.getElementById('btn-auto-hide-toggle');
+    const autoHideIcon = document.getElementById('auto-hide-icon');
+    autoHideBtn.addEventListener('click', () => {
+      state.autoHideUI = !state.autoHideUI;
+      if (state.autoHideUI) {
+        autoHideBtn.classList.add('border-amber-500/40', 'text-amber-300');
+        autoHideBtn.classList.remove('border-slate-700', 'text-slate-400');
+        autoHideIcon.className = 'fa-solid fa-eye-slash text-[10px]';
+        showToast('Ocultar UI ao rolar: ATIVADO');
+      } else {
+        autoHideBtn.classList.remove('border-amber-500/40', 'text-amber-300');
+        autoHideBtn.classList.add('border-slate-700', 'text-slate-400');
+        autoHideIcon.className = 'fa-solid fa-eye text-[10px]';
+        showToast('Ocultar UI ao rolar: DESATIVADO');
+      }
+    });
+
+    function syncDiceControlsUI() {
+      document.querySelectorAll('.dice-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.die === state.dieType);
+      });
+
+      document.querySelectorAll('.mode-btn').forEach(b => {
+        b.classList.remove('active-normal', 'active-adv', 'active-dis', 'text-slate-400');
+        if (b.dataset.mode === state.rollMode) {
+          if (state.rollMode === 'normal') b.classList.add('active-normal');
+          if (state.rollMode === 'advantage') b.classList.add('active-adv');
+          if (state.rollMode === 'disadvantage') b.classList.add('active-dis');
+        } else {
+          b.classList.add('text-slate-400');
+        }
+      });
+
+      const modStr = state.modifier > 0 ? `+${state.modifier}` : (state.modifier < 0 ? `${state.modifier}` : '');
+      document.getElementById('mod-display').textContent = state.modifier >= 0 ? `+${state.modifier}` : `${state.modifier}`;
+
+      const qtyWrapper = document.getElementById('qty-wrapper');
+      const qtyMinus = document.getElementById('btn-qty-minus');
+      const qtyPlus = document.getElementById('btn-qty-plus');
+
+      if (state.rollMode === 'advantage' || state.rollMode === 'disadvantage') {
+        document.getElementById('qty-display').textContent = state.quantity;
+        qtyWrapper.classList.add('opacity-75');
+        qtyMinus.disabled = true;
+        qtyPlus.disabled = true;
+        const tag = state.rollMode === 'advantage' ? 'VANT' : 'DESV';
+        document.getElementById('roll-btn-label').textContent = `${state.quantity}${state.dieType.toUpperCase()}${modStr} (${tag})`;
+      } else {
+        document.getElementById('qty-display').textContent = state.quantity;
+        qtyWrapper.classList.remove('opacity-75');
+        qtyMinus.disabled = false;
+        qtyPlus.disabled = false;
+        document.getElementById('roll-btn-label').textContent = `${state.quantity}${state.dieType.toUpperCase()}${modStr}`;
+      }
+    }
+
+    document.querySelectorAll('.dice-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.dieType = btn.dataset.die;
+        syncDiceControlsUI();
+      });
+    });
+
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.rollMode = btn.dataset.mode;
+        if (state.rollMode !== 'normal' && state.quantity < 2) {
+          state.quantity = 2;
+        }
+        syncDiceControlsUI();
+      });
+    });
+
+    document.getElementById('btn-mod-minus').addEventListener('click', () => {
+      if (state.modifier > -30) {
+        state.modifier--;
+        syncDiceControlsUI();
+      }
+    });
+
+    document.getElementById('btn-mod-plus').addEventListener('click', () => {
+      if (state.modifier < 50) {
+        state.modifier++;
+        syncDiceControlsUI();
+      }
+    });
+
+    document.getElementById('btn-qty-minus').addEventListener('click', () => {
+      if (state.quantity > 1) {
+        state.quantity--;
+        syncDiceControlsUI();
+      }
+    });
+
+    document.getElementById('btn-qty-plus').addEventListener('click', () => {
+      if (state.quantity < 15) {
+        state.quantity++;
+        syncDiceControlsUI();
+      }
+    });
+
+    const customColorInput = document.getElementById('custom-color-input');
+
+    document.querySelectorAll('.swatch-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.swatch-btn').forEach(b => b.classList.remove('active'));
+        customColorInput.classList.remove('ring-2', 'ring-white');
+        btn.classList.add('active');
+        state.diceColor = btn.dataset.color;
+        showToast('Cor dos dados atualizada!');
+      });
+    });
+
+    customColorInput.addEventListener('input', e => {
+      document.querySelectorAll('.swatch-btn').forEach(b => b.classList.remove('active'));
+      customColorInput.classList.add('ring-2', 'ring-white');
+      state.diceColor = e.target.value;
+    });
+
+    customColorInput.addEventListener('change', () => {
+      showToast('Cor personalizada aplicada!');
+    });
+
+    document.getElementById('btn-roll').addEventListener('click', () => triggerRoll());
+
+    window.addEventListener('keydown', e => {
+      if (state.activeTab === 'table' && e.code === 'Space' && document.activeElement.tagName !== 'BUTTON' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+        e.preventDefault();
+        triggerRoll();
+      }
+    });
+
+    document.getElementById('btn-reset-cam').addEventListener('click', () => {
+      updateCameraFraming(true);
+      spherical.setFromVector3(defaultCamPos);
+      updateCameraFromSpherical();
+      showToast('Câmera centralizada');
+    });
+
+    document.getElementById('btn-toggle-tray-shape').addEventListener('click', () => {
+      state.trayShape = state.trayShape === 'rectangular' ? 'octagonal' : 'rectangular';
+      buildDiceTray(state.trayShape);
+      const isOct = state.trayShape === 'octagonal';
+      document.getElementById('tray-shape-label').textContent = isOct ? 'Octogonal' : 'Retangular';
+      showToast(`Mesa alterada para ${isOct ? 'Octogonal' : 'Retangular'}`);
+    });
+
+    const historyDrawer = document.getElementById('history-drawer');
+    document.getElementById('btn-toggle-history').addEventListener('click', () => {
+      const isHidden = historyDrawer.classList.contains('hidden');
+      historyDrawer.classList.toggle('hidden', !isHidden);
+      historyDrawer.classList.toggle('flex', isHidden);
+    });
+    document.getElementById('btn-close-history').addEventListener('click', () => {
+      historyDrawer.classList.add('hidden');
+      historyDrawer.classList.remove('flex');
+    });
+    document.getElementById('btn-clear-history').addEventListener('click', () => {
+      state.history = [];
+      renderHistory();
+    });
+
+    window.addEventListener('resize', () => {
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      updateCameraFraming(false);
+    });
+
+    // ============================================================================
+    // 11. LOOP PRINCIPAL DE ANIMAÇÃO & PASSO FÍSICO
+    // ============================================================================
+    const fixedTimeStep = 1 / 60;
+    let lastTime = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+
+      const dt = Math.min((now - lastTime) / 1000, 0.1);
+      lastTime = now;
+
+      world.step(fixedTimeStep, dt, 4);
+
+      let allSettled = true;
+      for (let i = 0; i < activeDice.length; i++) {
+        const d = activeDice[i];
+        d.mesh.position.copy(d.body.position);
+        d.mesh.quaternion.copy(d.body.quaternion);
+
+        const linSpeed = d.body.velocity.length();
+        const angSpeed = d.body.angularVelocity.length();
+        if (linSpeed > 0.08 || angSpeed > 0.08) {
+          allSettled = false;
+        }
+      }
+
+      if (state.isRolling && activeDice.length > 0) {
+        const elapsed = (now - rollStartTime) / 1000;
+        if (allSettled && elapsed > 0.65) {
+          settleFrames++;
+          if (settleFrames >= 12) {
+            finalizeRollResults();
+          }
+        } else if (elapsed > 6.5) {
+          finalizeRollResults();
+        } else {
+          settleFrames = 0;
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // Ponto de entrada da aplicação
+    window.onload = function () {
+      loadAppStorage();
+      updateCameraFraming(true);
+      spherical.setFromVector3(defaultCamPos);
+      updateCameraFromSpherical();
+      syncDiceControlsUI();
+      renderActiveSheet();
+      requestAnimationFrame(animate);
+      triggerRoll();
+    };
+  </script>
+</body>
+</html>

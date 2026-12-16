@@ -1,0 +1,12 @@
+# AgEnFK local state
+.agenfk/local.json
+.agenfk/db.sqlite*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log
+
+# Node (future optional tooling)
+node_modules/
+dist/
