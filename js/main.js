@@ -8,6 +8,7 @@ import { registerRollEngineSync } from './sheets/rollEngine.js';
 import { renderActiveSheet, registerRendererModalOpener } from './sheets/renderer.js';
 import { openAddModuleModal, setupModuleModalEvents } from './sheets/modals.js';
 import { switchMainTab, setDockCollapsed, syncDiceControlsUI, setupUIEvents } from './ui.js';
+import { loadLanguage, applyStaticTranslations, onLanguageChange } from './i18n.js';
 
 async function initApp() {
   // 1. Conectar dependências entre módulos sem ciclos
@@ -31,6 +32,12 @@ async function initApp() {
   setupCameraControls();
 
   // 5. Inicializar interface e modais
+  loadLanguage();
+  applyStaticTranslations();
+  onLanguageChange(() => {
+    renderActiveSheet();
+    applyStaticTranslations();
+  });
   setupModuleModalEvents();
   setupUIEvents();
   syncDiceControlsUI();

@@ -10,6 +10,7 @@
  *  - fonte dos rótulos das faces do D20 cabendo no triângulo inscrito;
  *  - modal de confirmação antes de apagar ficha, remover campo ou item;
  *  - barra de status com o nome acima dos números (sem truncate);
+ *  - i18n: paridade pt-BR/en/es, interpolação, persistência e idiomas inválidos;
  *  - `scripts/verify.js` detectando regressões reais (e não passando em vazio).
  */
 const fs = require('fs');
@@ -359,6 +360,100 @@ async function main() {
     barsBlock.includes('data-bar-field="max"') &&
     barsBlock.includes('data-remove-bar="${idx}"') &&
     barsBlock.includes('data-bar-delta="-5"') && barsBlock.includes('data-bar-delta="5"'));
+
+  // ------------------------------------------------------------------ i18n
+  console.log('i18n (pt-BR / en / es)');
+  const originalLocalStorage = globalThis.localStorage;
+  const originalDocument = globalThis.document;
+  const makeFakeStorage = (initial = {}) => {
+    const store = { ...initial };
+    return {
+      store,
+      getItem: k => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); }
+    };
+  };
+  const makeFakeDoc = () => ({
+    documentElement: { lang: '' },
+    title: '',
+    querySelectorAll: () => []
+  });
+  let i18nModuleCase = 0;
+  const freshI18n = () => import(pathToFileURL(path.join(ROOT, 'js/i18n.js')).href + `?i18n=${++i18nModuleCase}`);
+  try {
+    globalThis.localStorage = makeFakeStorage();
+    globalThis.document = makeFakeDoc();
+    const i18n = await freshI18n();
+    const ptKeyCount = Object.keys(i18n.getDictionary('pt-BR')).length;
+    const enKeyCount = Object.keys(i18n.getDictionary('en')).length;
+    const esKeyCount = Object.keys(i18n.getDictionary('es')).length;
+    assert('i18n: os 3 idiomas têm o mesmo conjunto de chaves (paridade)',
+      ptKeyCount > 0 && ptKeyCount === enKeyCount && ptKeyCount === esKeyCount &&
+      i18n.getMissingKeys('pt-BR').length === 0 &&
+      i18n.getMissingKeys('en').length === 0 &&
+      i18n.getMissingKeys('es').length === 0,
+      `pt=${ptKeyCount} en=${enKeyCount} es=${esKeyCount}`);
+    assert('i18n: t() interpola variáveis e devolve a chave crua quando não existe',
+      i18n.t('toast.campaignCreated', { name: 'Mesa 1' }) === 'Campanha "Mesa 1" criada!' &&
+      i18n.t('chave.inexistente') === 'chave.inexistente');
+    assert('i18n: idioma padrão é pt-BR sem preferência salva', i18n.getLanguage() === 'pt-BR');
+    i18n.setLanguage('en');
+    assert('i18n: setLanguage persiste no localStorage, atualiza <html lang> e traduz',
+      globalThis.localStorage.getItem('rpg_helper_3d_lang') === 'en' &&
+      globalThis.document.documentElement.lang === 'en' &&
+      i18n.t('nav.sheets') === 'Sheets' &&
+      globalThis.document.title === i18n.t('app.title'));
+    i18n.setLanguage('es');
+    assert('i18n: troca para espanhol em runtime',
+      i18n.t('sheets.campaign') === 'Campaña' &&
+      i18n.t('toast.keepOneSheet') === 'Mantén al menos 1 ficha en la campaña.');
+    i18n.setLanguage('fr');
+    assert('i18n: idioma inválido é ignorado e não sobrescreve a preferência salva',
+      i18n.getLanguage() === 'es' && globalThis.localStorage.getItem('rpg_helper_3d_lang') === 'es');
+    assert('i18n: nomes do protótipo não vazam como chaves',
+      i18n.t('constructor') === 'constructor' && i18n.getDictionary('toString') === null);
+    let languageCalls = 0;
+    const unsubscribe = i18n.onLanguageChange(() => { languageCalls += 1; });
+    i18n.setLanguage('pt-BR');
+    unsubscribe();
+    i18n.setLanguage('en');
+    assert('i18n: onLanguageChange avisa assinantes e pode ser cancelado',
+      languageCalls === 1 && i18n.getLanguage() === 'en');
+
+    globalThis.localStorage = makeFakeStorage({ rpg_helper_3d_lang: 'es' });
+    globalThis.document = makeFakeDoc();
+    const i18nStored = await freshI18n();
+    assert('i18n: loadLanguage lê o idioma salvo e aplica em <html lang>',
+      i18nStored.getLanguage() === 'es' && globalThis.document.documentElement.lang === 'es');
+    globalThis.localStorage = makeFakeStorage({ rpg_helper_3d_lang: 'xx' });
+    const i18nFallback = await freshI18n();
+    assert('i18n: loadLanguage cai para pt-BR quando o valor salvo é inválido',
+      i18nFallback.getLanguage() === 'pt-BR');
+
+    const makeFakeEl = (dataset) => ({
+      dataset,
+      textContent: '',
+      attrs: {},
+      setAttribute(k, v) { this.attrs[k] = v; }
+    });
+    const elsBySelector = {
+      '[data-i18n]': [makeFakeEl({ i18n: 'nav.table' })],
+      '[data-i18n-placeholder]': [makeFakeEl({ i18nPlaceholder: 'sheet.skillsEmpty' })],
+      '[data-i18n-title]': [makeFakeEl({ i18nTitle: 'top.cameraTitle' })],
+      '[data-i18n-aria-label]': [makeFakeEl({ i18nAriaLabel: 'lang.label' })]
+    };
+    const fakeRoot = { querySelectorAll: sel => elsBySelector[sel] || [] };
+    i18nFallback.setLanguage('en');
+    i18nFallback.applyStaticTranslations(fakeRoot);
+    assert('i18n: applyStaticTranslations traduz texto, placeholder, title e aria-label',
+      elsBySelector['[data-i18n]'][0].textContent === '3D Table' &&
+      elsBySelector['[data-i18n-placeholder]'][0].attrs.placeholder === 'No skills found.' &&
+      elsBySelector['[data-i18n-title]'][0].attrs.title === 'Center Camera' &&
+      elsBySelector['[data-i18n-aria-label]'][0].attrs['aria-label'] === 'Language');
+  } finally {
+    globalThis.localStorage = originalLocalStorage;
+    globalThis.document = originalDocument;
+  }
 
   // ------------------------------------------------------------ verify.js
   console.log('scripts/verify.js (cópia isolada da árvore)');
