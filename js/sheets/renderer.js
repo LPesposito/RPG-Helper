@@ -83,19 +83,20 @@ export function renderActiveSheet() {
     const safeColor = sanitizeColor(bar.color);
     return `
       <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 space-y-2">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${safeColor}"></span>
-            <span class="text-xs font-bold text-slate-200 truncate">${escapeHtml(bar.label)}</span>
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-start gap-2 min-w-0 flex-1">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0 mt-1" style="background-color: ${safeColor}"></span>
+            <span class="text-xs font-bold text-slate-200 break-words leading-snug" title="${escapeHtml(bar.label)}">${escapeHtml(bar.label)}</span>
           </div>
-          <div class="flex items-center gap-1 text-xs font-extrabold">
-            <input type="number" data-bar-idx="${idx}" data-bar-field="current" value="${escapeHtml(bar.current)}" class="sheet-bar-input w-12 text-right bg-slate-800/90 border border-slate-700 rounded-lg px-1.5 py-0.5 text-white focus:outline-none focus:border-amber-500" />
-            <span class="text-slate-500">/</span>
-            <input type="number" data-bar-idx="${idx}" data-bar-field="max" value="${escapeHtml(bar.max)}" class="sheet-bar-input w-12 text-left bg-slate-800/90 border border-slate-700 rounded-lg px-1.5 py-0.5 text-slate-300 focus:outline-none focus:border-amber-500" />
-            <button data-remove-bar="${idx}" title="Remover Barra" class="text-slate-600 hover:text-rose-400 ml-1 p-0.5">
-              <i class="fa-solid fa-xmark text-[11px]"></i>
-            </button>
-          </div>
+          <button data-remove-bar="${idx}" title="Remover Barra" class="text-slate-600 hover:text-rose-400 p-0.5 shrink-0">
+            <i class="fa-solid fa-xmark text-[11px]"></i>
+          </button>
+        </div>
+
+        <div class="flex items-center justify-end gap-1 text-xs font-extrabold">
+          <input type="number" data-bar-idx="${idx}" data-bar-field="current" value="${escapeHtml(bar.current)}" class="sheet-bar-input w-12 text-right bg-slate-800/90 border border-slate-700 rounded-lg px-1.5 py-0.5 text-white focus:outline-none focus:border-amber-500" />
+          <span class="text-slate-500">/</span>
+          <input type="number" data-bar-idx="${idx}" data-bar-field="max" value="${escapeHtml(bar.max)}" class="sheet-bar-input w-12 text-left bg-slate-800/90 border border-slate-700 rounded-lg px-1.5 py-0.5 text-slate-300 focus:outline-none focus:border-amber-500" />
         </div>
 
         <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800/80">

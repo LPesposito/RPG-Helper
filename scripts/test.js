@@ -9,6 +9,7 @@
  *  - rótulo de rolagem espelhando a quantidade realmente rolada;
  *  - fonte dos rótulos das faces do D20 cabendo no triângulo inscrito;
  *  - modal de confirmação antes de apagar ficha, remover campo ou item;
+ *  - barra de status com o nome acima dos números (sem truncate);
  *  - `scripts/verify.js` detectando regressões reais (e não passando em vazio).
  */
 const fs = require('fs');
@@ -342,6 +343,22 @@ async function main() {
   } finally {
     console.warn = originalWarn;
   }
+
+  // --------------------------------------------- barras de status (layout)
+  console.log('barras de status (layout empilhado)');
+  const rendererLayoutSrc = fs.readFileSync(path.join(ROOT, 'js/sheets/renderer.js'), 'utf8');
+  const barsBlock = rendererLayoutSrc.slice(
+    rendererLayoutSrc.indexOf('const barsHtml'),
+    rendererLayoutSrc.indexOf('const attrsHtml')
+  );
+  assert('barra de status mostra o nome completo acima dos números (sem truncate)',
+    barsBlock.length > 0 &&
+    /<span[^>]*class="[^"]*break-words[^"]*"[^>]*>\$\{escapeHtml\(bar\.label\)\}/.test(barsBlock) &&
+    !/class="[^"]*truncate[^"]*"[^>]*>\$\{escapeHtml\(bar\.label\)\}/.test(barsBlock) &&
+    barsBlock.indexOf('escapeHtml(bar.label)') < barsBlock.indexOf('data-bar-field="current"') &&
+    barsBlock.includes('data-bar-field="max"') &&
+    barsBlock.includes('data-remove-bar="${idx}"') &&
+    barsBlock.includes('data-bar-delta="-5"') && barsBlock.includes('data-bar-delta="5"'));
 
   // ------------------------------------------------------------ verify.js
   console.log('scripts/verify.js (cópia isolada da árvore)');
