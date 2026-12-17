@@ -2,6 +2,7 @@
  * Modal de confirmação reutilizável para ações destrutivas
  * (apagar ficha, remover campos da ficha e itens do inventário).
  */
+import { t } from './i18n.js';
 
 let pendingOnConfirm = null;
 let eventsBound = false;
@@ -54,7 +55,7 @@ function bindConfirmEvents(els) {
   eventsBound = true;
 }
 
-export function confirmAction({ title, message, confirmLabel = 'Remover', onConfirm } = {}) {
+export function confirmAction({ title, message, confirmLabel, onConfirm } = {}) {
   const els = getConfirmElements();
   if (!els) {
     console.warn('Modal de confirmação ausente ou incompleto no DOM: ação destrutiva cancelada.');
@@ -63,9 +64,9 @@ export function confirmAction({ title, message, confirmLabel = 'Remover', onConf
   bindConfirmEvents(els);
 
   lastFocused = document.activeElement || null;
-  els.title.textContent = title || 'Confirmar';
+  els.title.textContent = title || t('common.confirm');
   els.message.textContent = message || '';
-  els.ok.textContent = confirmLabel || 'Remover';
+  els.ok.textContent = confirmLabel || t('common.remove');
   pendingOnConfirm = typeof onConfirm === 'function' ? onConfirm : null;
 
   els.modal.classList.remove('hidden');

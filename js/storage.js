@@ -1,5 +1,6 @@
 import { state, STORAGE_KEY } from './state.js';
 import { createSheetFromTemplate } from './sheets/templateLoader.js';
+import { t } from './i18n.js';
 
 /** Carrega campanhas e fichas salvas no navegador ou cria uma campanha inicial */
 export function loadAppStorage() {
@@ -20,11 +21,11 @@ export function loadAppStorage() {
   }
 
   const defaultCampId = 'camp_default';
-  const starterSheet = createSheetFromTemplate('ordem', 'Agente Veríssimo Jr.', defaultCampId);
+  const starterSheet = createSheetFromTemplate('ordem', t('defaults.starterSheetName'), defaultCampId);
   state.campaigns = [
     {
       id: defaultCampId,
-      name: 'Ordem Paranormal — Caso 01',
+      name: t('defaults.starterCampaign'),
       sheets: [starterSheet]
     }
   ];

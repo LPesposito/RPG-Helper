@@ -149,16 +149,16 @@ export function setupUIEvents() {
   });
 
   document.getElementById('btn-confirm-campaign').addEventListener('click', () => {
-    const name = document.getElementById('new-campaign-name').value.trim() || 'Nova Campanha';
+    const name = document.getElementById('new-campaign-name').value.trim() || t('defaults.campaignName');
     const newCampId = 'camp_' + Date.now();
-    const firstSheet = createSheetFromTemplate('ordem', 'Agente Iniciante', newCampId);
+    const firstSheet = createSheetFromTemplate('ordem', t('defaults.rookieAgent'), newCampId);
     state.campaigns.push({ id: newCampId, name, sheets: [firstSheet] });
     state.activeCampaignId = newCampId;
     state.activeSheetId = firstSheet.id;
     saveAppStorage();
     renderActiveSheet();
     document.getElementById('modal-new-campaign').classList.add('hidden');
-    showToast(`Campanha "${name}" criada!`);
+    showToast(t('toast.campaignCreated', { name }));
   });
 
   // Modal: Nova Ficha
@@ -177,7 +177,7 @@ export function setupUIEvents() {
   document.getElementById('btn-confirm-new-sheet').addEventListener('click', () => {
     const camp = getActiveCampaign();
     if (!camp) return;
-    const name = document.getElementById('new-sheet-name').value.trim() || 'Novo Agente';
+    const name = document.getElementById('new-sheet-name').value.trim() || t('defaults.newSheetName');
     const tplId = document.querySelector('input[name="sheet-template"]:checked')?.value || 'ordem';
     const sheet = createSheetFromTemplate(tplId, name, camp.id);
 
@@ -186,7 +186,7 @@ export function setupUIEvents() {
     saveAppStorage();
     renderActiveSheet();
     closeNewSheetModal();
-    showToast(`Ficha "${name}" criada!`);
+    showToast(t('toast.sheetCreated', { name }));
   });
 
   // Excluir, exportar e importar ficha
@@ -195,19 +195,19 @@ export function setupUIEvents() {
     const sheet = getActiveSheet();
     if (!camp || !sheet) return;
     if (camp.sheets.length <= 1) {
-      showToast('Mantenha pelo menos 1 ficha na campanha.');
+      showToast(t('toast.keepOneSheet'));
       return;
     }
     confirmAction({
-      title: 'Excluir Ficha',
-      message: `Tem certeza que deseja excluir a ficha "${sheet.name}"? Esta ação não pode ser desfeita.`,
-      confirmLabel: 'Excluir',
+      title: t('confirm.deleteSheetTitle'),
+      message: t('confirm.deleteSheetMessage', { name: sheet.name }),
+      confirmLabel: t('common.delete'),
       onConfirm: () => {
         camp.sheets = camp.sheets.filter(s => s.id !== sheet.id);
         state.activeSheetId = camp.sheets[0].id;
         saveAppStorage();
         renderActiveSheet();
-        showToast('Ficha removida.');
+        showToast(t('toast.sheetDeleted'));
       }
     });
   });
@@ -218,11 +218,11 @@ export function setupUIEvents() {
     const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(sheet, null, 2));
     const a = document.createElement('a');
     a.setAttribute('href', dataStr);
-    a.setAttribute('download', `${sheet.name.replace(/\s+/g, '_').toLowerCase()}_ficha.json`);
+    a.setAttribute('download', `${sheet.name.replace(/\s+/g, '_').toLowerCase()}_${t('defaults.exportFileSuffix')}.json`);
     document.body.appendChild(a);
     a.click();
     a.remove();
-    showToast('Ficha exportada em JSON!');
+    showToast(t('toast.sheetExported'));
   });
 
   document.getElementById('input-import-sheet').addEventListener('change', e => {
@@ -242,9 +242,9 @@ export function setupUIEvents() {
         state.activeSheetId = imported.id;
         saveAppStorage();
         renderActiveSheet();
-        showToast(`Ficha "${imported.name}" importada!`);
+        showToast(t('toast.sheetImported', { name: imported.name }));
       } catch (err) {
-        showToast('Arquivo JSON de ficha inválido.');
+        showToast(t('toast.invalidSheetJson'));
       }
     };
     reader.readAsText(file);
@@ -264,12 +264,12 @@ export function setupUIEvents() {
       autoHideBtn.classList.add('border-amber-500/40', 'text-amber-300');
       autoHideBtn.classList.remove('border-slate-700', 'text-slate-400');
       autoHideIcon.className = 'fa-solid fa-eye-slash text-[10px]';
-      showToast('Ocultar UI ao rolar: ATIVADO');
+      showToast(t('toast.autoHideOn'));
     } else {
       autoHideBtn.classList.remove('border-amber-500/40', 'text-amber-300');
       autoHideBtn.classList.add('border-slate-700', 'text-slate-400');
       autoHideIcon.className = 'fa-solid fa-eye text-[10px]';
-      showToast('Ocultar UI ao rolar: DESATIVADO');
+      showToast(t('toast.autoHideOff'));
     }
   });
 
@@ -326,7 +326,7 @@ export function setupUIEvents() {
       customColorInput.classList.remove('ring-2', 'ring-white');
       btn.classList.add('active');
       state.diceColor = btn.dataset.color;
-      showToast('Cor dos dados atualizada!');
+      showToast(t('toast.diceColorUpdated'));
     });
   });
 
@@ -337,7 +337,7 @@ export function setupUIEvents() {
   });
 
   customColorInput.addEventListener('change', () => {
-    showToast('Cor personalizada aplicada!');
+    showToast(t('toast.customColorApplied'));
   });
 
   document.getElementById('btn-roll').addEventListener('click', () => triggerRoll());
@@ -351,7 +351,7 @@ export function setupUIEvents() {
 
   document.getElementById('btn-reset-cam').addEventListener('click', () => {
     resetCamera();
-    showToast('Câmera centralizada');
+    showToast(t('toast.cameraCentered'));
   });
 
   document.getElementById('btn-toggle-tray-shape').addEventListener('click', () => {

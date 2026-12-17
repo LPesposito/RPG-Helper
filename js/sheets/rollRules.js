@@ -4,6 +4,7 @@
  * direto em Node (`node scripts/test.js`).
  */
 import { getSystemTemplate } from './templateLoader.js';
+import { t } from '../i18n.js';
 
 /** Resolve a regra de rolagem (`rollRule`) do sistema da ficha. */
 export function resolveRollRule(sheet) {
@@ -18,7 +19,7 @@ export function getAttributeRollHint(sheet, attr) {
   const val = Number(attr.value) || 0;
 
   if (rule === 'dice_pool_d20') {
-    return val <= 0 ? '2d20 (Menor)' : `${val}d20 (Maior)`;
+    return val <= 0 ? t('hint.d20Lower') : t('hint.d20Higher', { n: val });
   }
   if (rule === 'd100_under') {
     return `1d100 (≤ ${val})`;

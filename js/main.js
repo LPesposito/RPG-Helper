@@ -2,7 +2,7 @@ import { state } from './state.js';
 import { loadAppStorage } from './storage.js';
 import { resetCamera, setupCameraControls } from './dice3d/scene.js';
 import { buildDiceTray } from './dice3d/tray.js';
-import { registerRollerUIHooks, startAnimationLoop, triggerRoll } from './dice3d/roller.js';
+import { registerRollerUIHooks, startAnimationLoop, triggerRoll, renderHistory } from './dice3d/roller.js';
 import { loadSystemTemplates } from './sheets/templateLoader.js';
 import { registerRollEngineSync } from './sheets/rollEngine.js';
 import { renderActiveSheet, registerRendererModalOpener } from './sheets/renderer.js';
@@ -36,6 +36,7 @@ async function initApp() {
   applyStaticTranslations();
   onLanguageChange(() => {
     renderActiveSheet();
+    renderHistory();
     applyStaticTranslations();
     refreshLocaleUI();
   });

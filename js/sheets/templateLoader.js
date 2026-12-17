@@ -2,6 +2,7 @@
  * Carregador declarativo de templates de sistemas de RPG.
  * Lê `templates/registry.json` e carrega cada arquivo JSON listado.
  */
+import { t } from '../i18n.js';
 
 let loadedTemplates = [];
 let templatesById = new Map();
@@ -95,10 +96,10 @@ export function createSheetFromTemplate(templateId, name, campaignId) {
       campaignId,
       system: templateId || 'generic',
       name,
-      subtitle: 'Personagem',
+      subtitle: t('defaults.subtitle'),
       details: [],
-      bars: [{ id: 'hp', label: 'Vida', current: 20, max: 20, color: '#ef4444' }],
-      attributes: [{ id: 'ATR', name: 'Atributo', value: 1 }],
+      bars: [{ id: 'hp', label: t('defaults.hpLabel'), current: 20, max: 20, color: '#ef4444' }],
+      attributes: [{ id: 'ATR', name: t('defaults.attrName'), value: 1 }],
       skills: [],
       powers: [],
       inventory: [],

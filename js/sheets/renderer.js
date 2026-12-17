@@ -4,6 +4,7 @@ import { rollFormulaOnTable } from '../dice3d/roller.js';
 import { getSystemTemplate, getThemeStyle } from './templateLoader.js';
 import { getAttributeRollHint, rollAttributeOnTable } from './rollEngine.js';
 import { confirmAction } from '../confirm.js';
+import { t } from '../i18n.js';
 
 let openModalCallback = () => {};
 
@@ -12,10 +13,10 @@ export function registerRendererModalOpener(fn) {
 }
 
 const DEFAULT_TRAINING_OPTIONS = [
-  { label: 'Destreinado (+0)', value: 0 },
-  { label: 'Treinado (+5)', value: 5 },
-  { label: 'Veterano (+10)', value: 10 },
-  { label: 'Expert (+15)', value: 15 }
+  { key: 'training.destreinado', value: 0 },
+  { key: 'training.treinado', value: 5 },
+  { key: 'training.veterano', value: 10 },
+  { key: 'training.expert', value: 15 }
 ];
 
 function sanitizeColor(color) {
@@ -32,11 +33,11 @@ export function renderCampaignAndCharacterSelectors() {
 
   const activeCamp = getActiveCampaign();
   if (!activeCamp || activeCamp.sheets.length === 0) {
-    charSelect.innerHTML = '<option value="">Nenhuma ficha nesta campanha</option>';
+    charSelect.innerHTML = `<option value="">${escapeHtml(t('sheets.noSheetsOption'))}</option>`;
   } else {
     charSelect.innerHTML = activeCamp.sheets.map(s => {
       const tpl = getSystemTemplate(s.system);
-      const shortName = tpl?.shortName || (s.system === 'ordem' ? 'Ordem' : 'Livre');
+      const shortName = tpl?.shortName || (s.system === 'ordem' ? 'Ordem' : t('sheets.systemFree'));
       return `<option value="${escapeHtml(s.id)}" ${s.id === state.activeSheetId ? 'selected' : ''}>${escapeHtml(s.name)} (${escapeHtml(shortName)})</option>`;
     }).join('');
   }
@@ -52,8 +53,8 @@ export function renderActiveSheet() {
     containerEl.innerHTML = `
       <div class="glass-panel rounded-3xl p-8 text-center space-y-3">
         <i class="fa-solid fa-scroll text-4xl text-slate-600"></i>
-        <h3 class="font-rpg text-lg font-bold text-slate-200">Nenhuma ficha selecionada</h3>
-        <p class="text-xs text-slate-400">Clique no botão <strong>+ Ficha</strong> acima para criar seu personagem.</p>
+        <h3 class="font-rpg text-lg font-bold text-slate-200">${escapeHtml(t('sheets.emptyTitle'))}</h3>
+        <p class="text-xs text-slate-400">${escapeHtml(t('sheets.emptyHintBefore'))} <strong>+ ${escapeHtml(t('sheets.tab'))}</strong> ${escapeHtml(t('sheets.emptyHintAfter'))}</p>
       </div>
     `;
     return;
@@ -62,12 +63,12 @@ export function renderActiveSheet() {
   const tpl = getSystemTemplate(sheet.system);
   const themeStyle = getThemeStyle(tpl?.theme || (sheet.system === 'ordem' ? 'purple' : 'emerald'));
   const badgeIcon = tpl?.icon || (sheet.system === 'ordem' ? 'fa-eye' : 'fa-cubes');
-  const badgeName = tpl?.name || (sheet.system === 'ordem' ? 'Ordem Paranormal' : 'Sistema Livre');
+  const badgeName = tpl?.name || (sheet.system === 'ordem' ? t('sheet.systemOrdem') : t('sheets.systemFree'));
   const systemBadge = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${themeStyle.badge}"><i class="fa-solid ${escapeHtml(badgeIcon)} mr-1"></i>${escapeHtml(badgeName)}</span>`;
 
   const trainingOptions = Array.isArray(tpl?.trainingOptions) && tpl.trainingOptions.length > 0
     ? tpl.trainingOptions
-    : DEFAULT_TRAINING_OPTIONS;
+    : DEFAULT_TRAINING_OPTIONS.map(opt => ({ label: t(opt.key), value: opt.value }));
 
   if (!Array.isArray(sheet.inventory)) sheet.inventory = [];
 
@@ -88,7 +89,7 @@ export function renderActiveSheet() {
             <span class="w-2.5 h-2.5 rounded-full shrink-0 mt-1" style="background-color: ${safeColor}"></span>
             <span class="text-xs font-bold text-slate-200 break-words leading-snug" title="${escapeHtml(bar.label)}">${escapeHtml(bar.label)}</span>
           </div>
-          <button data-remove-bar="${idx}" title="Remover Barra" class="text-slate-600 hover:text-rose-400 p-0.5 shrink-0">
+          <button data-remove-bar="${idx}" title="${escapeHtml(t('sheet.removeBarTitle'))}" class="text-slate-600 hover:text-rose-400 p-0.5 shrink-0">
             <i class="fa-solid fa-xmark text-[11px]"></i>
           </button>
         </div>
@@ -121,7 +122,7 @@ export function renderActiveSheet() {
     const rollHint = getAttributeRollHint(sheet, attr);
     return `
       <div class="bg-slate-900/85 border border-slate-800 hover:border-amber-500/40 rounded-2xl p-3 flex flex-col items-center justify-between text-center transition relative group">
-        <button data-remove-attr="${idx}" title="Remover Atributo" class="absolute top-1.5 right-2 text-slate-600 hover:text-rose-400 opacity-60 group-hover:opacity-100">
+        <button data-remove-attr="${idx}" title="${escapeHtml(t('sheet.removeAttrTitle'))}" class="absolute top-1.5 right-2 text-slate-600 hover:text-rose-400 opacity-60 group-hover:opacity-100">
           <i class="fa-solid fa-xmark text-[10px]"></i>
         </button>
         <span class="text-[11px] font-extrabold tracking-widest text-amber-400 uppercase">${escapeHtml(attr.id)}</span>
@@ -170,14 +171,14 @@ export function renderActiveSheet() {
             ${trainingOptsHtml}
           </select>
 
-          <div class="flex items-center bg-slate-800 border border-slate-700 rounded-lg px-1.5 py-0.5" title="Outros bônus">
+          <div class="flex items-center bg-slate-800 border border-slate-700 rounded-lg px-1.5 py-0.5" title="${escapeHtml(t('sheet.otherBonusTitle'))}">
             <span class="text-[10px] text-slate-400 mr-0.5">+</span>
             <input type="number" data-skill-idx="${sk.originalIdx}" value="${escapeHtml(sk.bonus)}" class="sheet-skill-bonus w-8 bg-transparent text-center text-[11px] font-bold text-white focus:outline-none" />
           </div>
         </div>
       </div>
     `;
-  }).join('') : `<p class="text-xs text-slate-500 text-center py-4">Nenhuma perícia encontrada.</p>`;
+  }).join('') : `<p class="text-xs text-slate-500 text-center py-4">${escapeHtml(t('sheet.skillsEmpty'))}</p>`;
 
   const powersHtml = sheet.powers.length > 0 ? sheet.powers.map((pwr, idx) => `
     <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 flex flex-col justify-between gap-2">
@@ -189,7 +190,7 @@ export function renderActiveSheet() {
           </div>
           <p class="text-[11px] text-slate-400 mt-1 leading-relaxed">${escapeHtml(pwr.description)}</p>
         </div>
-        <button data-remove-power="${idx}" title="Remover Poder" class="text-slate-600 hover:text-rose-400 p-1">
+        <button data-remove-power="${idx}" title="${escapeHtml(t('sheet.removePowerTitle'))}" class="text-slate-600 hover:text-rose-400 p-1">
           <i class="fa-solid fa-trash-can text-xs"></i>
         </button>
       </div>
@@ -197,12 +198,12 @@ export function renderActiveSheet() {
         <div class="pt-1.5 border-t border-slate-800/80 flex justify-end">
           <button data-roll-power="${idx}" class="btn-roll-power px-3 py-1.5 rounded-xl bg-red-600/25 hover:bg-red-600 text-red-200 hover:text-white border border-red-500/40 text-xs font-bold flex items-center gap-1.5 transition">
             <i class="fa-solid fa-dice"></i>
-            <span>Rolar ${escapeHtml(pwr.formula.toUpperCase())}</span>
+            <span>${escapeHtml(t('sheet.powerRoll', { formula: pwr.formula.toUpperCase() }))}</span>
           </button>
         </div>
       ` : ''}
     </div>
-  `).join('') : `<p class="text-xs text-slate-500 text-center py-4">Nenhum poder, ritual ou ataque adicionado.</p>`;
+  `).join('') : `<p class="text-xs text-slate-500 text-center py-4">${escapeHtml(t('sheet.powersEmpty'))}</p>`;
 
   const inventoryHtml = sheet.inventory.length > 0 ? sheet.inventory.map((item, idx) => {
     const iconClass = item.icon || 'fa-box-open';
@@ -227,18 +228,18 @@ export function renderActiveSheet() {
         </div>
 
         <div id="inv-details-${idx}" class="hidden px-3.5 pb-3 pt-2 border-t border-slate-800/80 bg-slate-950/40 space-y-2.5">
-          <p class="text-xs text-slate-300 leading-relaxed whitespace-pre-line">${item.description ? escapeHtml(item.description) : '<span class="italic text-slate-500">Sem descrição adicional.</span>'}</p>
+          <p class="text-xs text-slate-300 leading-relaxed whitespace-pre-line">${item.description ? escapeHtml(item.description) : `<span class="italic text-slate-500">${escapeHtml(t('sheet.invNoDesc'))}</span>`}</p>
           <div class="flex items-center justify-between gap-2 pt-1">
             <div class="flex items-center gap-1">
-              <button data-inv-qty="-1" data-inv-idx="${idx}" class="btn-inv-qty px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-bold border border-slate-700">-1 Qtd</button>
-              <button data-inv-qty="1" data-inv-idx="${idx}" class="btn-inv-qty px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-bold border border-slate-700">+1 Qtd</button>
+              <button data-inv-qty="-1" data-inv-idx="${idx}" class="btn-inv-qty px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-bold border border-slate-700">${escapeHtml(t('sheet.invQtyMinus'))}</button>
+              <button data-inv-qty="1" data-inv-idx="${idx}" class="btn-inv-qty px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-bold border border-slate-700">${escapeHtml(t('sheet.invQtyPlus'))}</button>
             </div>
             <div class="flex items-center gap-1.5">
               <button data-edit-inv="${idx}" class="btn-edit-inv px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 text-xs font-bold flex items-center gap-1 transition">
                 <i class="fa-solid fa-pen text-[10px]"></i>
-                <span>Editar</span>
+                <span>${escapeHtml(t('common.edit'))}</span>
               </button>
-              <button data-remove-inv="${idx}" class="btn-remove-inv px-2.5 py-1 rounded-lg bg-rose-950/60 hover:bg-rose-900 text-rose-300 border border-rose-800/50 text-xs font-bold transition" title="Excluir Item">
+              <button data-remove-inv="${idx}" class="btn-remove-inv px-2.5 py-1 rounded-lg bg-rose-950/60 hover:bg-rose-900 text-rose-300 border border-rose-800/50 text-xs font-bold transition" title="${escapeHtml(t('sheet.removeInvTitle'))}">
                 <i class="fa-solid fa-trash-can text-[10px]"></i>
               </button>
             </div>
@@ -246,7 +247,7 @@ export function renderActiveSheet() {
         </div>
       </div>
     `;
-  }).join('') : `<p class="text-xs text-slate-500 text-center py-4">Inventário vazio. Clique em <strong>+ Item</strong> para adicionar equipamentos.</p>`;
+  }).join('') : `<p class="text-xs text-slate-500 text-center py-4">${escapeHtml(t('sheet.invEmptyBefore'))} <strong>+ ${escapeHtml(t('sheet.addInv'))}</strong> ${escapeHtml(t('sheet.invEmptyAfter'))}</p>`;
 
   containerEl.innerHTML = `
     <div class="glass-panel rounded-3xl p-4 sm:p-5 space-y-4">
@@ -263,10 +264,10 @@ export function renderActiveSheet() {
     <div class="glass-panel rounded-3xl p-4 sm:p-5 space-y-3">
       <div class="flex items-center justify-between">
         <h3 class="font-rpg text-sm sm:text-base font-bold text-amber-200 flex items-center gap-2">
-          <i class="fa-solid fa-heart-pulse text-rose-500"></i> Barras de Status
+          <i class="fa-solid fa-heart-pulse text-rose-500"></i> ${escapeHtml(t('sheet.barsTitle'))}
         </h3>
         <button id="btn-add-bar" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-bold border border-slate-700 flex items-center gap-1">
-          <i class="fa-solid fa-plus"></i> Barra
+          <i class="fa-solid fa-plus"></i> ${escapeHtml(t('sheet.addBar'))}
         </button>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">${barsHtml}</div>
@@ -276,12 +277,12 @@ export function renderActiveSheet() {
       <div class="flex items-center justify-between">
         <div>
           <h3 class="font-rpg text-sm sm:text-base font-bold text-amber-200 flex items-center gap-2">
-            <i class="fa-solid fa-dna text-amber-400"></i> Atributos
+            <i class="fa-solid fa-dna text-amber-400"></i> ${escapeHtml(t('sheet.attrsTitle'))}
           </h3>
-          <p class="text-[11px] text-slate-400">Clique no botão do atributo para rolar direto na Mesa 3D.</p>
+          <p class="text-[11px] text-slate-400">${escapeHtml(t('sheet.attrsHint'))}</p>
         </div>
         <button id="btn-add-attr" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-bold border border-slate-700 flex items-center gap-1">
-          <i class="fa-solid fa-plus"></i> Atributo
+          <i class="fa-solid fa-plus"></i> ${escapeHtml(t('sheet.addAttr'))}
         </button>
       </div>
       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">${attrsHtml}</div>
@@ -290,10 +291,10 @@ export function renderActiveSheet() {
     <div class="glass-panel rounded-3xl p-4 sm:p-5 space-y-3">
       <div class="flex items-center justify-between">
         <h3 class="font-rpg text-sm sm:text-base font-bold text-amber-200 flex items-center gap-2">
-          <i class="fa-solid fa-wand-sparkles text-purple-400"></i> Poderes, Rituais & Ataques
+          <i class="fa-solid fa-wand-sparkles text-purple-400"></i> ${escapeHtml(t('sheet.powersTitle'))}
         </h3>
         <button id="btn-add-power" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-bold border border-slate-700 flex items-center gap-1">
-          <i class="fa-solid fa-plus"></i> Adicionar
+          <i class="fa-solid fa-plus"></i> ${escapeHtml(t('common.add'))}
         </button>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">${powersHtml}</div>
@@ -302,12 +303,12 @@ export function renderActiveSheet() {
     <div class="glass-panel rounded-3xl p-4 sm:p-5 space-y-3">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <h3 class="font-rpg text-sm sm:text-base font-bold text-amber-200 flex items-center gap-2">
-          <i class="fa-solid fa-list-check text-sky-400"></i> Perícias
+          <i class="fa-solid fa-list-check text-sky-400"></i> ${escapeHtml(t('sheet.skillsTitle'))}
         </h3>
         <div class="flex items-center gap-2">
-          <input type="text" id="input-skill-search" value="${escapeHtml(state.skillSearchQuery)}" placeholder="Buscar perícia..." class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500 w-full sm:w-48" />
+          <input type="text" id="input-skill-search" value="${escapeHtml(state.skillSearchQuery)}" placeholder="${escapeHtml(t('sheet.skillSearchPlaceholder'))}" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500 w-full sm:w-48" />
           <button id="btn-add-skill" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-bold border border-slate-700 flex items-center gap-1 shrink-0">
-            <i class="fa-solid fa-plus"></i> Perícia
+            <i class="fa-solid fa-plus"></i> ${escapeHtml(t('sheet.addSkill'))}
           </button>
         </div>
       </div>
@@ -318,12 +319,12 @@ export function renderActiveSheet() {
       <div class="flex items-center justify-between">
         <div>
           <h3 class="font-rpg text-sm sm:text-base font-bold text-amber-200 flex items-center gap-2">
-            <i class="fa-solid fa-suitcase text-amber-400"></i> Inventário & Equipamentos
+            <i class="fa-solid fa-suitcase text-amber-400"></i> ${escapeHtml(t('sheet.invTitle'))}
           </h3>
-          <p class="text-[11px] text-slate-400">Toque em um item da lista para ver detalhes e editar.</p>
+          <p class="text-[11px] text-slate-400">${escapeHtml(t('sheet.invHint'))}</p>
         </div>
         <button id="btn-add-inv" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-bold border border-slate-700 flex items-center gap-1 shrink-0">
-          <i class="fa-solid fa-plus"></i> Item
+          <i class="fa-solid fa-plus"></i> ${escapeHtml(t('sheet.addInv'))}
         </button>
       </div>
       <div class="space-y-2">${inventoryHtml}</div>
@@ -331,9 +332,9 @@ export function renderActiveSheet() {
 
     <div class="glass-panel rounded-3xl p-4 sm:p-5 space-y-2">
       <h3 class="font-rpg text-sm sm:text-base font-bold text-amber-200 flex items-center gap-2">
-        <i class="fa-solid fa-book-open text-emerald-400"></i> Anotações & Pistas
+        <i class="fa-solid fa-book-open text-emerald-400"></i> ${escapeHtml(t('sheet.notesTitle'))}
       </h3>
-      <textarea id="sheet-notes-input" rows="4" placeholder="Escreva pistas, contatos, objetivos da missão..." class="w-full bg-slate-900/80 border border-slate-800 rounded-2xl p-3 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-amber-500">${escapeHtml(sheet.notes)}</textarea>
+      <textarea id="sheet-notes-input" rows="4" placeholder="${escapeHtml(t('sheet.notesPlaceholder'))}" class="w-full bg-slate-900/80 border border-slate-800 rounded-2xl p-3 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-amber-500">${escapeHtml(sheet.notes)}</textarea>
     </div>
   `;
 
@@ -386,9 +387,9 @@ function bindActiveSheetEvents(sheet) {
       const bar = sheet.bars[idx];
       if (!bar) return;
       confirmAction({
-        title: 'Remover Barra',
-        message: `Remover a barra "${bar.label}"?`,
-        confirmLabel: 'Remover',
+        title: t('sheet.removeBarTitle'),
+        message: t('confirm.removeBarMessage', { label: bar.label }),
+        confirmLabel: t('common.remove'),
         onConfirm: () => {
           const i = sheet.bars.indexOf(bar);
           if (i === -1) return;
@@ -413,7 +414,7 @@ function bindActiveSheetEvents(sheet) {
     btn.addEventListener('click', () => {
       const idx = Number(btn.dataset.rollAttr);
       const attr = sheet.attributes[idx];
-      rollAttributeOnTable(sheet, attr, 0, `Teste de ${attr.name} (${attr.id})`);
+      rollAttributeOnTable(sheet, attr, 0, t('roll.attrTest', { name: attr.name, id: attr.id }));
     });
   });
 
@@ -423,9 +424,9 @@ function bindActiveSheetEvents(sheet) {
       const attr = sheet.attributes[idx];
       if (!attr) return;
       confirmAction({
-        title: 'Remover Atributo',
-        message: `Remover o atributo "${attr.name}" (${attr.id})?`,
-        confirmLabel: 'Remover',
+        title: t('sheet.removeAttrTitle'),
+        message: t('confirm.removeAttrMessage', { name: attr.name, id: attr.id }),
+        confirmLabel: t('common.remove'),
         onConfirm: () => {
           const i = sheet.attributes.indexOf(attr);
           if (i === -1) return;
@@ -491,9 +492,9 @@ function bindActiveSheetEvents(sheet) {
       const pwr = sheet.powers[idx];
       if (!pwr) return;
       confirmAction({
-        title: 'Remover Poder',
-        message: `Remover "${pwr.name}" da ficha?`,
-        confirmLabel: 'Remover',
+        title: t('sheet.removePowerTitle'),
+        message: t('confirm.removePowerMessage', { name: pwr.name }),
+        confirmLabel: t('common.remove'),
         onConfirm: () => {
           const i = sheet.powers.indexOf(pwr);
           if (i === -1) return;
@@ -551,16 +552,16 @@ function bindActiveSheetEvents(sheet) {
       const item = sheet.inventory[idx];
       if (!item) return;
       confirmAction({
-        title: 'Excluir Item',
-        message: `Excluir "${item.name}" do inventário?`,
-        confirmLabel: 'Excluir',
+        title: t('sheet.removeInvTitle'),
+        message: t('confirm.removeInvMessage', { name: item.name }),
+        confirmLabel: t('common.delete'),
         onConfirm: () => {
           const i = sheet.inventory.indexOf(item);
           if (i === -1) return;
           sheet.inventory.splice(i, 1);
           saveAppStorage();
           renderActiveSheet();
-          showToast('Item removido do inventário.');
+          showToast(t('toast.invRemoved'));
         }
       });
     });

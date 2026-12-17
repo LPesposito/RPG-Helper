@@ -229,6 +229,9 @@ async function main() {
     const docListeners = {};
     globalThis.document = {
       activeElement: null,
+      title: '',
+      documentElement: { lang: '' },
+      querySelectorAll: () => [],
       getElementById: id => elements[id] || null,
       addEventListener(type, fn) { (docListeners[type] || (docListeners[type] = [])).push(fn); }
     };
@@ -316,6 +319,17 @@ async function main() {
       assert('confirmLabel vazio usa o rótulo padrão Remover',
         dom.el('modal-confirm-ok').textContent === 'Remover');
     }
+    {
+      const dom = makeConfirmTestDom();
+      const i18nShared = await import(pathToFileURL(path.join(ROOT, 'js/i18n.js')).href);
+      i18nShared.setLanguage('en');
+      const { confirmAction } = await freshConfirm();
+      confirmAction({ message: 'msg', onConfirm: () => {} });
+      assert('confirmAction sem título/confirmLabel usa os rótulos traduzidos do idioma ativo',
+        dom.el('modal-confirm-title').textContent === 'Confirm' &&
+        dom.el('modal-confirm-ok').textContent === 'Remove');
+      i18nShared.setLanguage('pt-BR');
+    }
 
     const htmlSrc = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     const confirmStart = htmlSrc.indexOf('id="modal-confirm"');
@@ -334,10 +348,10 @@ async function main() {
     const uiSrc = fs.readFileSync(path.join(ROOT, 'js/ui.js'), 'utf8');
     const rendererSrc = fs.readFileSync(path.join(ROOT, 'js/sheets/renderer.js'), 'utf8');
     assert('ui.js e renderer.js passam as 5 ações destrutivas por confirmAction',
-      /btn-delete-sheet[\s\S]*?confirmAction\(\{[\s\S]*?title: 'Excluir Ficha'/.test(uiSrc) &&
+      /btn-delete-sheet[\s\S]*?confirmAction\(\{[\s\S]*?title: t\('confirm\.deleteSheetTitle'\)/.test(uiSrc) &&
       (rendererSrc.match(/confirmAction\(\{/g) || []).length === 4 &&
-      /title: 'Remover Barra'/.test(rendererSrc) && /title: 'Remover Atributo'/.test(rendererSrc) &&
-      /title: 'Remover Poder'/.test(rendererSrc) && /title: 'Excluir Item'/.test(rendererSrc));
+      /title: t\('sheet\.removeBarTitle'\)/.test(rendererSrc) && /title: t\('sheet\.removeAttrTitle'\)/.test(rendererSrc) &&
+      /title: t\('sheet\.removePowerTitle'\)/.test(rendererSrc) && /title: t\('sheet\.removeInvTitle'\)/.test(rendererSrc));
     assert('remoções usam identidade (indexOf) em vez do índice capturado',
       ['sheet.bars.indexOf(bar)', 'sheet.attributes.indexOf(attr)', 'sheet.powers.indexOf(pwr)', 'sheet.inventory.indexOf(item)']
         .every(snippet => rendererSrc.includes(snippet)));
@@ -476,6 +490,45 @@ async function main() {
       /export function refreshLocaleUI\(\)[\s\S]*?syncDiceControlsUI\(\)[\s\S]*?setDockCollapsed\(state\.isDockCollapsed\)[\s\S]*?getElementById\('tray-shape-label'\)/.test(uiSrcI18n));
     assert('main.js: troca de idioma re-renderiza a ficha, aplica estáticos e refreshLocaleUI',
       /onLanguageChange\([\s\S]*?renderActiveSheet\(\);[\s\S]*?applyStaticTranslations\(\);[\s\S]*?refreshLocaleUI\(\);/.test(mainSrcI18n));
+    assert('main.js: troca de idioma também re-renderiza o histórico de rolagens',
+      /onLanguageChange\([\s\S]*?renderActiveSheet\(\);[\s\S]*?renderHistory\(\);/.test(mainSrcI18n));
+
+    const sharedI18n = await import(pathToFileURL(path.join(ROOT, 'js/i18n.js')).href);
+    sharedI18n.setLanguage('en');
+    assert('i18n: hints de rolagem dice_pool_d20 traduzem conforme o idioma',
+      getAttributeRollHint({ system: 'ordem' }, { value: 0 }) === '2d20 (Lowest)' &&
+      getAttributeRollHint({ system: 'ordem' }, { value: 3 }) === '3d20 (Highest)');
+    const fallbackEn = createSheetFromTemplate('sistema-inexistente', 'X', 'c1');
+    assert('i18n: createSheetFromTemplate usa padrões traduzidos no fallback',
+      fallbackEn.subtitle === 'Character' &&
+      fallbackEn.bars[0].label === 'Health' &&
+      fallbackEn.attributes[0].name === 'Attribute');
+    sharedI18n.setLanguage('pt-BR');
+    assert('i18n: hints de rolagem dice_pool_d20 em pt-BR mantêm o texto original',
+      getAttributeRollHint({ system: 'ordem' }, { value: 0 }) === '2d20 (Menor)' &&
+      getAttributeRollHint({ system: 'ordem' }, { value: 3 }) === '3d20 (Maior)');
+
+    const uiSources = ['js/sheets/renderer.js', 'js/ui.js', 'js/sheets/modals.js', 'js/dice3d/roller.js',
+      'js/confirm.js', 'js/storage.js', 'js/sheets/rollEngine.js', 'js/sheets/rollRules.js']
+      .map(rel => fs.readFileSync(path.join(ROOT, rel), 'utf8'));
+    const leftoverLiterals = [
+      'Barras de Status', 'Remover Barra', 'Item removido do inventário.', 'Nenhum template carregado.',
+      'Novo Agente', 'Vantagem (Maior)', 'Rolagem da Ficha', '-1 Qtd', 'Outros bônus',
+      'Câmera centralizada', 'Mantenha pelo menos 1 ficha', 'Excluir Ficha', 'Recurso'
+    ];
+    const stillHardcoded = leftoverLiterals.filter(lit => uiSources.some(src => src.includes(lit)));
+    assert('i18n: strings de UI hardcoded foram removidas dos módulos JS',
+      stillHardcoded.length === 0, `ainda hardcoded: ${stillHardcoded.join(' | ')}`);
+    const ptValues = Object.values(i18n.getDictionary('pt-BR'));
+    assert('i18n: dicionário pt-BR contém os textos que antes estavam fixos no código',
+      ['Barras de Status', 'Remover Barra', 'Item removido do inventário.', 'Rolagem da Ficha', '-1 Qtd']
+        .every(text => ptValues.includes(text)));
+    assert('i18n: títulos das 5 confirmações resolvem para o texto esperado em pt-BR',
+      sharedI18n.t('confirm.deleteSheetTitle') === 'Excluir Ficha' &&
+      sharedI18n.t('sheet.removeBarTitle') === 'Remover Barra' &&
+      sharedI18n.t('sheet.removeAttrTitle') === 'Remover Atributo' &&
+      sharedI18n.t('sheet.removePowerTitle') === 'Remover Poder' &&
+      sharedI18n.t('sheet.removeInvTitle') === 'Excluir Item');
   } finally {
     globalThis.localStorage = originalLocalStorage;
     globalThis.document = originalDocument;

@@ -1,5 +1,6 @@
 /* global THREE, CANNON */
 import { state, showToast, escapeHtml } from '../state.js';
+import { t, getLocale } from '../i18n.js';
 import { scene, camera, renderer } from './scene.js';
 import { world, dicePhysicsMat } from './physics.js';
 import { createFaceTexture, buildPolyhedronData, createCannonConvexShape } from './polyhedra.js';
@@ -165,12 +166,12 @@ export function triggerRoll(overrideOptions = null) {
 }
 
 /** Interpreta fórmulas textuais (ex: "2d8+2", "1d100") vindas da ficha e rola na mesa */
-export function rollFormulaOnTable(formulaStr, labelTitle = 'Rolagem da Ficha') {
+export function rollFormulaOnTable(formulaStr, labelTitle = t('roll.sheetRoll')) {
   const clean = formulaStr.replace(/\s+/g, '').toLowerCase();
   const match = clean.match(/^(\d+)?d(4|6|8|10|12|20|100)([+-]\d+)?$/);
 
   if (!match) {
-    showToast(`Fórmula inválida (${formulaStr}). Use ex: 2d8+2`);
+    showToast(t('roll.invalidFormula', { formula: formulaStr }));
     return;
   }
 
@@ -234,11 +235,11 @@ function finalizeRollResults() {
   formulaEl.textContent = displayFormula;
 
   if (mode === 'advantage') {
-    modeTagEl.textContent = 'Vantagem (Maior)';
+    modeTagEl.textContent = t('roll.advFull');
     modeTagEl.className = 'text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
     modeTagEl.classList.remove('hidden');
   } else if (mode === 'disadvantage') {
-    modeTagEl.textContent = 'Desvantagem (Menor)';
+    modeTagEl.textContent = t('roll.disFull');
     modeTagEl.className = 'text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40';
     modeTagEl.classList.remove('hidden');
   } else {
@@ -285,7 +286,7 @@ function finalizeRollResults() {
     chosenIndex,
     modifier,
     total: finalTotal,
-    time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    time: new Date().toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' })
   });
   if (state.history.length > 35) state.history.pop();
   renderHistory();
@@ -297,7 +298,7 @@ export function renderHistory() {
 
   if (state.history.length === 0) {
     badge.classList.add('hidden');
-    list.innerHTML = '<p class="text-slate-500 text-center py-6">Nenhuma rolagem feita ainda.</p>';
+    list.innerHTML = `<p class="text-slate-500 text-center py-6">${escapeHtml(t('history.empty'))}</p>`;
     return;
   }
 
@@ -306,9 +307,9 @@ export function renderHistory() {
 
   list.innerHTML = state.history.map(item => {
     const modeBadge = item.mode === 'advantage'
-      ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-semibold ml-1">VANT</span>'
+      ? `<span class="text-[9px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-semibold ml-1">${escapeHtml(t('roll.advTag'))}</span>`
       : item.mode === 'disadvantage'
-        ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-300 font-semibold ml-1">DESV</span>'
+        ? `<span class="text-[9px] px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-300 font-semibold ml-1">${escapeHtml(t('roll.disTag'))}</span>`
         : '';
 
     const rollsText = item.values.map((v, idx) => {

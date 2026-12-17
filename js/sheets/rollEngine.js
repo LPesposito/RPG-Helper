@@ -1,6 +1,7 @@
 import { state } from '../state.js';
 import { triggerRoll } from '../dice3d/roller.js';
 import { resolveRollRule, getAttributeRollHint } from './rollRules.js';
+import { t } from '../i18n.js';
 
 // Reexporta as regras puras para que os consumidores continuem importando de cá.
 export { resolveRollRule, getAttributeRollHint };
@@ -50,7 +51,7 @@ export function rollAttributeOnTable(sheet, attr, extraModifier, label) {
       quantity: 1,
       mode: 'normal',
       modifier: 0,
-      customLabel: `${label} (Alvo ≤ ${target})`
+      customLabel: `${label} ${t('rollEngine.target', { target })}`
     });
     return;
   }
