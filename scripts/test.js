@@ -529,6 +529,71 @@ async function main() {
       sharedI18n.t('sheet.removeAttrTitle') === 'Remover Atributo' &&
       sharedI18n.t('sheet.removePowerTitle') === 'Remover Poder' &&
       sharedI18n.t('sheet.removeInvTitle') === 'Excluir Item');
+
+    const placeholderSet = str => [...String(str).matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join(',');
+    const allDicts = ['pt-BR', 'en', 'es'].map(lang => i18n.getDictionary(lang));
+    const placeholderMismatch = Object.keys(allDicts[0]).filter(key => {
+      const base = placeholderSet(allDicts[0][key]);
+      return allDicts.slice(1).some(dict => placeholderSet(dict[key]) !== base);
+    });
+    assert('i18n: placeholders {vars} são idênticos nos 3 idiomas',
+      placeholderMismatch.length === 0,
+      `mismatch: ${placeholderMismatch.join(', ')}`);
+
+    const htmlKeyGaps = htmlKeys.filter(key => ['pt-BR', 'en', 'es'].some(lang => {
+      const value = i18n.getDictionary(lang)[key];
+      return typeof value !== 'string' || value.trim() === '';
+    }));
+    assert('i18n: chaves data-i18n* do index.html existem e não estão vazias nos 3 idiomas',
+      htmlKeys.length >= 50 && htmlKeyGaps.length === 0,
+      `gaps: ${htmlKeyGaps.join(', ')}`);
+
+    const jsFilesI18n = [];
+    const walkJsI18n = dir => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walkJsI18n(full);
+        else if (entry.name.endsWith('.js')) jsFilesI18n.push(full);
+      }
+    };
+    walkJsI18n(path.join(ROOT, 'js'));
+    const usedKeys = new Set();
+    for (const file of jsFilesI18n) {
+      if (path.basename(file) === 'i18n.js') continue;
+      const src = fs.readFileSync(file, 'utf8');
+      for (const m of src.matchAll(/\bt\('([^']+)'/g)) usedKeys.add(m[1]);
+    }
+    const missingUsedKeys = [...usedKeys].filter(key => !Object.prototype.hasOwnProperty.call(ptDict, key));
+    assert('i18n: todas as chaves t() usadas no código existem no dicionário pt-BR',
+      usedKeys.size >= 100 && missingUsedKeys.length === 0,
+      `used=${usedKeys.size} missing=${missingUsedKeys.join(', ')}`);
+
+    const coveredLabels = [
+      ['brand.subtitle', 'Mesa 3D & Fichas'],
+      ['history.title', 'Histórico da Mesa'],
+      ['sheets.newCampaignTitle', 'Nova Campanha'],
+      ['mode.advantage', 'Vantagem'],
+      ['modal.newSheet.nameLabel', 'Nome do Personagem / Criatura'],
+      ['sheets.export', 'Exportar'],
+      ['sheets.import', 'Importar'],
+      ['common.cancel', 'Cancelar'],
+      ['roll.roll', 'Rolar']
+    ];
+    const uncovered = coveredLabels.filter(([key, literal]) => {
+      const escaped = literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return !new RegExp(`data-i18n="${key.replace(/\./g, '\\.')}"[^>]*>\\s*${escaped}`).test(htmlSrcI18n);
+    });
+    assert('index.html: textos estáticos conhecidos estão cobertos por data-i18n',
+      uncovered.length === 0 &&
+      htmlSrcI18n.includes('title="Criar Nova Ficha" data-i18n-title="sheets.newSheetTitle"'),
+      `uncovered: ${uncovered.map(([k]) => k).join(', ')}`);
+
+    sharedI18n.setLanguage('es');
+    assert('i18n: espanhol traduz hints de rolagem e padrões de fallback',
+      getAttributeRollHint({ system: 'ordem' }, { value: 3 }) === '3d20 (Mayor)' &&
+      createSheetFromTemplate('sistema-inexistente', 'X', 'c2').subtitle === 'Personaje' &&
+      createSheetFromTemplate('sistema-inexistente', 'X', 'c2').bars[0].label === 'Vida');
+    sharedI18n.setLanguage('pt-BR');
   } finally {
     globalThis.localStorage = originalLocalStorage;
     globalThis.document = originalDocument;
