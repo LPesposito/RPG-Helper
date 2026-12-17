@@ -11,6 +11,7 @@
  *  - modal de confirmação antes de apagar ficha, remover campo ou item;
  *  - barra de status com o nome acima dos números (sem truncate);
  *  - i18n: paridade pt-BR/en/es, interpolação, persistência e idiomas inválidos;
+ *  - README voltado ao usuário (sem tutoriais de deploy, com uso/salvamento local);
  *  - `scripts/verify.js` detectando regressões reais (e não passando em vazio).
  */
 const fs = require('fs');
@@ -598,6 +599,22 @@ async function main() {
     globalThis.localStorage = originalLocalStorage;
     globalThis.document = originalDocument;
   }
+
+  // ------------------------------------------------------------- docs: README
+  console.log('documentação (README voltado ao usuário)');
+  const readmeSrc = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  assert('README: sem tutorial de publicação (fork/Pages) nem servidor local',
+    !/Publicar grátis|Deploy from a branch|Settings\s*(→|->)\s*Pages|Faça fork|python -m http\.server|npx serve/i.test(readmeSrc));
+  assert('README: cobre uso online, salvamento local, backup JSON, mobile/PC, idiomas e roadmap PC',
+    /github\.io\/RPG-Helper/i.test(readmeSrc) &&
+    /localStorage/.test(readmeSrc) &&
+    /Exportar/.test(readmeSrc) && /Importar/.test(readmeSrc) &&
+    /celular/i.test(readmeSrc) && /computador/i.test(readmeSrc) &&
+    /Português/.test(readmeSrc) && /English/.test(readmeSrc) && /Español/.test(readmeSrc) &&
+    /baixável para PC/i.test(readmeSrc) && /CONTRIBUTING\.md/.test(readmeSrc) &&
+    !/pinch/i.test(readmeSrc));
+  assert('README: sem seção de estrutura interna nem contagem de testes desatualizada',
+    !/Estrutura do Projeto/.test(readmeSrc) && !/18 testes/.test(readmeSrc) && !/scripts\/test\.js/.test(readmeSrc));
 
   // ------------------------------------------------------------ verify.js
   console.log('scripts/verify.js (cópia isolada da árvore)');
