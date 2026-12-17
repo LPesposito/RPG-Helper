@@ -42,7 +42,7 @@ Tudo fica **salvo localmente no seu navegador** (`localStorage`), no seu disposi
 
 Sim. A interface é responsiva (mesmo site para celular e PC):
 
-- **Celular/tablet:** toque para rolar e arraste para girar a câmera; os controles e colunas se reorganizam para telas pequenas.
+- **Celular/tablet:** toque para rolar, arraste com um dedo para girar a câmera e use o gesto de pinça (dois dedos) para zoom; os controles e colunas se reorganizam para telas pequenas.
 - **Computador:** mouse para girar a câmera, scroll para zoom e tecla **Espaço** para rolar; **Esc** fecha o diálogo de confirmação de exclusão.
 
 ---

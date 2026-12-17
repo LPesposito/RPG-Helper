@@ -42,7 +42,7 @@ Todo queda **guardado localmente en tu navegador** (`localStorage`), en tu dispo
 
 Sí. La interfaz es responsiva (el mismo sitio para celular y PC):
 
-- **Celular/tablet:** toca para tirar y arrastra para girar la cámara; controles y columnas se reorganizan para pantallas pequeñas.
+- **Celular/tablet:** toca para tirar, arrastra con un dedo para girar la cámara y usa el gesto de pinza (dos dedos) para zoom; controles y columnas se reorganizan para pantallas pequeñas.
 - **Computadora:** mouse para girar la cámara, scroll para zoom y tecla **Espacio** para tirar; **Esc** cierra el diálogo de confirmación de eliminación.
 
 ---

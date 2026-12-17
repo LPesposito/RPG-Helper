@@ -51,6 +51,8 @@ scene.add(warmFillLight);
 // Controles de câmera orbital
 let isDraggingCam = false;
 let prevPointer = { x: 0, y: 0 };
+const activePointers = new Map();
+let pinchDistance = 0;
 export const spherical = new THREE.Spherical().setFromVector3(defaultCamPos);
 
 /** Ajusta o FOV e distância da câmera automaticamente para telas mobile ou desktop */
@@ -90,13 +92,51 @@ export function resetCamera() {
 }
 
 export function setupCameraControls() {
+  const pointerDistance = () => {
+    const pts = [...activePointers.values()];
+    if (pts.length < 2) return 0;
+    return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+  };
+
   renderer.domElement.addEventListener('pointerdown', e => {
-    isDraggingCam = true;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     prevPointer = { x: e.clientX, y: e.clientY };
+    isDraggingCam = activePointers.size === 1;
+    pinchDistance = activePointers.size === 2 ? pointerDistance() : 0;
   });
 
+  const endPointer = e => {
+    activePointers.delete(e.pointerId);
+    isDraggingCam = activePointers.size === 1;
+    if (activePointers.size === 1) {
+      const only = [...activePointers.values()][0];
+      prevPointer = { x: only.x, y: only.y };
+      pinchDistance = 0;
+    } else if (activePointers.size === 0) {
+      isDraggingCam = false;
+      pinchDistance = 0;
+    }
+  };
+  window.addEventListener('pointerup', endPointer);
+  window.addEventListener('pointercancel', endPointer);
+
   window.addEventListener('pointermove', e => {
-    if (!isDraggingCam || state.activeTab !== 'table') return;
+    if (!activePointers.has(e.pointerId)) return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (state.activeTab !== 'table') return;
+
+    if (activePointers.size >= 2) {
+      // Gesto de pinça (toque): dois dedos aproximam/afastam para dar zoom
+      const distance = pointerDistance();
+      if (pinchDistance > 0) {
+        spherical.radius += (pinchDistance - distance) * 0.035;
+        updateCameraFromSpherical();
+      }
+      pinchDistance = distance;
+      return;
+    }
+
+    if (!isDraggingCam) return;
     const dx = e.clientX - prevPointer.x;
     const dy = e.clientY - prevPointer.y;
     prevPointer = { x: e.clientX, y: e.clientY };
@@ -104,10 +144,6 @@ export function setupCameraControls() {
     spherical.theta -= dx * 0.0065;
     spherical.phi -= dy * 0.0065;
     updateCameraFromSpherical();
-  });
-
-  window.addEventListener('pointerup', () => {
-    isDraggingCam = false;
   });
 
   renderer.domElement.addEventListener('wheel', e => {

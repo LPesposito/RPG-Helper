@@ -12,6 +12,7 @@
  *  - barra de status com o nome acima dos números (sem truncate);
  *  - i18n: paridade pt-BR/en/es, interpolação, persistência e idiomas inválidos;
  *  - README voltado ao usuário (sem tutoriais de deploy, com uso/salvamento local);
+ *  - auditoria dos critérios: salvamento local, responsividade e idiomas;
  *  - `scripts/verify.js` detectando regressões reais (e não passando em vazio).
  */
 const fs = require('fs');
@@ -612,7 +613,7 @@ async function main() {
     /celular/i.test(readmeSrc) && /computador/i.test(readmeSrc) &&
     /Português/.test(readmeSrc) && /English/.test(readmeSrc) && /Español/.test(readmeSrc) &&
     /baixável para PC/i.test(readmeSrc) && /CONTRIBUTING\.md/.test(readmeSrc) &&
-    !/pinch/i.test(readmeSrc));
+    /pinça/i.test(readmeSrc));
   assert('README: sem seção de estrutura interna nem contagem de testes desatualizada',
     !/Estrutura do Projeto/.test(readmeSrc) && !/18 testes/.test(readmeSrc) && !/scripts\/test\.js/.test(readmeSrc));
 
@@ -626,12 +627,49 @@ async function main() {
     /Downloadable PC/i.test(readmeEn) && /CONTRIBUTING\.md/.test(readmeEn) &&
     /github\.io\/RPG-Helper/.test(readmeEs) && /localStorage/.test(readmeEs) &&
     /descargable para PC/i.test(readmeEs) && /CONTRIBUTING\.md/.test(readmeEs) &&
+    /pinch/i.test(readmeEn) && /pinza/i.test(readmeEs) &&
     !/Publicar grátis|Deploy from a branch|Settings\s*(→|->)\s*Pages|Faça fork|python -m http\.server/i.test(readmeEn + readmeEs));
   const contributingSrc = fs.readFileSync(path.join(ROOT, 'CONTRIBUTING.md'), 'utf8');
   assert('CONTRIBUTING: tem guias em português, inglês e espanhol',
     /Como adicionar um novo sistema/.test(contributingSrc) &&
     /English Guide/i.test(contributingSrc) &&
     /Guía en Español/i.test(contributingSrc));
+
+  // ------------------------------------------------- auditoria dos critérios
+  console.log('auditoria dos critérios do sistema');
+  const sceneSrc = fs.readFileSync(path.join(ROOT, 'js/dice3d/scene.js'), 'utf8');
+  const storageSrcAudit = fs.readFileSync(path.join(ROOT, 'js/storage.js'), 'utf8');
+  const indexSrcAudit = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const allJsFiles = [];
+  const collectJsFiles = dir => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) collectJsFiles(full);
+      else if (entry.name.endsWith('.js')) allJsFiles.push(full);
+    }
+  };
+  collectJsFiles(path.join(ROOT, 'js'));
+  const fetchFiles = allJsFiles
+    .filter(file => /\bfetch\s*\(/.test(fs.readFileSync(file, 'utf8')))
+    .map(file => path.relative(ROOT, file).replace(/\\/g, '/'));
+  assert('critério 1: salvamento é somente local (localStorage, sem backend)',
+    storageSrcAudit.includes('localStorage.setItem(STORAGE_KEY') &&
+    storageSrcAudit.includes('localStorage.getItem(STORAGE_KEY') &&
+    fetchFiles.length === 1 && fetchFiles[0] === 'js/sheets/templateLoader.js' &&
+    !allJsFiles.some(file => /XMLHttpRequest|WebSocket|navigator\.sendBeacon|indexedDB/.test(fs.readFileSync(file, 'utf8'))),
+    `fetch em: ${fetchFiles.join(', ')}`);
+  assert('critério 2: UI responsiva cobre mobile e PC (breakpoints, viewport, ponteiro, roda, teclado e pinça)',
+    /<meta name="viewport"/.test(indexSrcAudit) &&
+    /\b(sm|md|lg):/.test(indexSrcAudit) &&
+    /pointerdown/.test(sceneSrc) && /wheel/.test(sceneSrc) &&
+    /activePointers/.test(sceneSrc) && /pointercancel/.test(sceneSrc) && /pointerDistance/.test(sceneSrc) &&
+    /updateCameraFraming/.test(sceneSrc) &&
+    /e\.code === 'Space'/.test(fs.readFileSync(path.join(ROOT, 'js/ui.js'), 'utf8')) &&
+    /touch-action:\s*none/.test(fs.readFileSync(path.join(ROOT, 'css/styles.css'), 'utf8')));
+  assert('critério 4: app e documentação cobrem PT, EN e ES',
+    /LANGUAGES = \[/.test(fs.readFileSync(path.join(ROOT, 'js/i18n.js'), 'utf8')) &&
+    [readmeSrc, readmeEn, readmeEs].every(src => src.includes('./README.md') && src.includes('./README.en.md') && src.includes('./README.es.md')) &&
+    /English Guide/i.test(contributingSrc) && /Guía en Español/i.test(contributingSrc));
 
   // ------------------------------------------------------------ verify.js
   console.log('scripts/verify.js (cópia isolada da árvore)');

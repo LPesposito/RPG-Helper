@@ -42,7 +42,7 @@ Everything is **stored locally in your browser** (`localStorage`), on your devic
 
 Yes. The interface is responsive (same site for phone and PC):
 
-- **Phone/tablet:** tap to roll and drag to orbit the camera; controls and columns rearrange for small screens.
+- **Phone/tablet:** tap to roll, drag with one finger to orbit the camera and pinch with two fingers to zoom; controls and columns rearrange for small screens.
 - **Computer:** mouse to orbit the camera, scroll to zoom and **Space** to roll; **Esc** closes the delete confirmation dialog.
 
 ---
