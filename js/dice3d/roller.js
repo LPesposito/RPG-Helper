@@ -38,8 +38,12 @@ function createSingleDie(type, colorHex, index, totalCount) {
   const radius = 0.84;
   const { geometry, faceNormals, isD4 } = buildPolyhedronData(type, radius);
 
+  // D4/D8/D20 têm face triangular inscrita na textura: só eles precisam do
+  // ajuste de fonte de createFaceTexture para não cortar rótulos de 2 dígitos.
+  const triangularFace = type === 'd4' || type === 'd8' || type === 'd20';
+
   const materials = faceNormals.map(fn => {
-    const tex = createFaceTexture(String(fn.value), colorHex, isD4);
+    const tex = createFaceTexture(String(fn.value), colorHex, isD4, triangularFace);
     return new THREE.MeshStandardMaterial({
       map: tex,
       roughness: 0.28,

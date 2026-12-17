@@ -1,7 +1,7 @@
 /* global THREE, CANNON */
 
 /** Cria textura Canvas 2D para cada face numerada do dado */
-export function createFaceTexture(label, bgColorHex, isD4 = false) {
+export function createFaceTexture(label, bgColorHex, isD4 = false, triangularFace = false) {
   const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -58,7 +58,22 @@ export function createFaceTexture(label, bgColorHex, isD4 = false) {
     ctx.fillRect(-26, 46, 52, 7);
     ctx.restore();
   } else {
-    const fontSize = label.length >= 3 ? 78 : 102;
+    // Faces triangulares (D4/D8/D20) são projetadas como um triângulo inscrito na
+    // textura: no topo do glifo só cabem ~87px (34% de 256). Nesse caso (D8/D20;
+    // o D4 usa a seta acima) rótulos de 2 dígitos em 102px passavam desse limite
+    // e apareciam cortados, então a fonte encolhe com measureText até o rótulo
+    // caber; 1 dígito permanece em 102px. As demais faces (D6/D10/D12/D100) são
+    // mais largas e mantêm o tamanho original.
+    const baseFontSize = label.length >= 3 ? 78 : 102;
+    let fontSize = baseFontSize;
+    if (triangularFace) {
+      const maxTextWidth = size * 0.34;
+      ctx.font = `900 ${fontSize}px Inter, sans-serif`;
+      while (ctx.measureText(label).width > maxTextWidth && fontSize > 40) {
+        fontSize -= 2;
+        ctx.font = `900 ${fontSize}px Inter, sans-serif`;
+      }
+    }
     ctx.save();
     ctx.translate(size / 2, size / 2 + 4);
     ctx.fillStyle = '#ffffff';

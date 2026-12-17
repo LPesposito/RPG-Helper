@@ -7,6 +7,7 @@
  *  - carregamento dos templates de sistema e fallback para o template genérico;
  *  - paridade dos graus de treinamento com a documentação;
  *  - rótulo de rolagem espelhando a quantidade realmente rolada;
+ *  - fonte dos rótulos das faces do D20 cabendo no triângulo inscrito;
  *  - `scripts/verify.js` detectando regressões reais (e não passando em vazio).
  */
 const fs = require('fs');
@@ -124,6 +125,81 @@ async function main() {
     getAttributeRollHint({ system: 'test-d6' }, { value: 0 }), '1d6');
   assertEqual('hint de dice_pool_d6 mantém a quantidade quando dentro do limite',
     getAttributeRollHint({ system: 'test-d6' }, { value: 7 }), '7d6');
+
+  // ------------------------------------------------- texturas das faces (D20)
+  console.log('texturas das faces (D20 encolhe rótulos de 2 dígitos)');
+  const polyhedra = await import(pathToFileURL(path.join(ROOT, 'js/dice3d/polyhedra.js')).href);
+  const TEXTURE_SIZE = 256;
+  const D20_MAX_TEXT_WIDTH = TEXTURE_SIZE * 0.34;
+  // Métricas aproximadas da Inter 900 (dígitos proporcionais: '1' é mais estreito).
+  const DIGIT_WIDTH = { '0': 0.62, '1': 0.5, '2': 0.6, '3': 0.6, '4': 0.64, '5': 0.6, '6': 0.62, '7': 0.56, '8': 0.62, '9': 0.62 };
+  const measureLabel = (text, fontSize) => [...text].reduce((sum, ch) => sum + (DIGIT_WIDTH[ch] ?? 0.6) * fontSize, 0);
+
+  const makeFakeCtx = () => {
+    const ctx = {
+      font: '',
+      fillTextCalls: [],
+      createRadialGradient: () => ({ addColorStop() {} }),
+      fillRect() {},
+      strokeRect() {},
+      save() {},
+      restore() {},
+      translate() {},
+      beginPath() {},
+      moveTo() {},
+      lineTo() {},
+      closePath() {},
+      fill() {},
+      measureText(text) {
+        const px = Number(/(\d+(?:\.\d+)?)px/.exec(ctx.font)?.[1] || 10);
+        return { width: measureLabel(text, px) };
+      },
+      fillText(text) {
+        const px = Number(/(\d+(?:\.\d+)?)px/.exec(ctx.font)?.[1] || NaN);
+        ctx.fillTextCalls.push({ text, fontSize: px });
+      }
+    };
+    return ctx;
+  };
+
+  const renderFaceLabel = (label, triangularFace) => {
+    const ctx = makeFakeCtx();
+    globalThis.document = {
+      createElement: () => ({ width: 0, height: 0, getContext: () => ctx })
+    };
+    globalThis.THREE = {
+      CanvasTexture: class { constructor(canvas) { this.canvas = canvas; } }
+    };
+    polyhedra.createFaceTexture(label, '#e11d48', false, triangularFace);
+    const call = ctx.fillTextCalls[0];
+    return { ...call, width: measureLabel(call.text, call.fontSize) };
+  };
+
+  const d20_20 = renderFaceLabel('20', true);
+  assert('D20: rótulo de 2 dígitos encolhe para caber na face triangular (<= 34% da textura)',
+    d20_20.fontSize < 102 && d20_20.width <= D20_MAX_TEXT_WIDTH,
+    `fontSize ${d20_20.fontSize}, width ${d20_20.width.toFixed(1)} (max ${D20_MAX_TEXT_WIDTH.toFixed(2)})`);
+  const d20_7 = renderFaceLabel('7', true);
+  assert('D20: rótulo de 1 dígito permanece em 102px',
+    d20_7.fontSize === 102 && d20_7.width <= D20_MAX_TEXT_WIDTH,
+    `fontSize ${d20_7.fontSize}`);
+  const d20_100 = renderFaceLabel('100', true);
+  assert('face triangular: rótulo de 3 dígitos também encolhe e cabe',
+    d20_100.fontSize < 78 && d20_100.width <= D20_MAX_TEXT_WIDTH,
+    `fontSize ${d20_100.fontSize}, width ${d20_100.width.toFixed(1)}`);
+  const wide_20 = renderFaceLabel('20', false);
+  assert('face larga (D10/D12/D100): rótulo de 2 dígitos mantém os 102px originais',
+    wide_20.fontSize === 102,
+    `fontSize ${wide_20.fontSize}`);
+  const wide_100 = renderFaceLabel('100', false);
+  assert('face larga (D100): rótulo de 3 dígitos mantém os 78px originais',
+    wide_100.fontSize === 78,
+    `fontSize ${wide_100.fontSize}`);
+
+  const rollerSrc = fs.readFileSync(path.join(ROOT, 'js/dice3d/roller.js'), 'utf8');
+  assert('createSingleDie marca apenas d4/d8/d20 como face triangular',
+    /const triangularFace = type === 'd4' \|\| type === 'd8' \|\| type === 'd20'/.test(rollerSrc) &&
+    /createFaceTexture\(String\(fn\.value\), colorHex, isD4, triangularFace\)/.test(rollerSrc));
 
   // ------------------------------------------------------------ verify.js
   console.log('scripts/verify.js (cópia isolada da árvore)');
