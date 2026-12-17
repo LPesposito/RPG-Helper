@@ -616,6 +616,23 @@ async function main() {
   assert('README: sem seção de estrutura interna nem contagem de testes desatualizada',
     !/Estrutura do Projeto/.test(readmeSrc) && !/18 testes/.test(readmeSrc) && !/scripts\/test\.js/.test(readmeSrc));
 
+  const readmeEn = fs.readFileSync(path.join(ROOT, 'README.en.md'), 'utf8');
+  const readmeEs = fs.readFileSync(path.join(ROOT, 'README.es.md'), 'utf8');
+  const switcherLinks = ['./README.md', './README.en.md', './README.es.md'];
+  assert('README: existe em PT, EN e ES com seletor de idioma para os 3 arquivos',
+    [readmeSrc, readmeEn, readmeEs].every(src => switcherLinks.every(link => src.includes(link))));
+  assert('README EN/ES: cobrem uso online, salvamento local, roadmap PC e contribuição',
+    /github\.io\/RPG-Helper/.test(readmeEn) && /localStorage/.test(readmeEn) &&
+    /Downloadable PC/i.test(readmeEn) && /CONTRIBUTING\.md/.test(readmeEn) &&
+    /github\.io\/RPG-Helper/.test(readmeEs) && /localStorage/.test(readmeEs) &&
+    /descargable para PC/i.test(readmeEs) && /CONTRIBUTING\.md/.test(readmeEs) &&
+    !/Publicar grátis|Deploy from a branch|Settings\s*(→|->)\s*Pages|Faça fork|python -m http\.server/i.test(readmeEn + readmeEs));
+  const contributingSrc = fs.readFileSync(path.join(ROOT, 'CONTRIBUTING.md'), 'utf8');
+  assert('CONTRIBUTING: tem guias em português, inglês e espanhol',
+    /Como adicionar um novo sistema/.test(contributingSrc) &&
+    /English Guide/i.test(contributingSrc) &&
+    /Guía en Español/i.test(contributingSrc));
+
   // ------------------------------------------------------------ verify.js
   console.log('scripts/verify.js (cópia isolada da árvore)');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rpg-helper-verify-'));

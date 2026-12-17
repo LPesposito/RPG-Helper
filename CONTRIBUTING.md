@@ -109,3 +109,12 @@ Adicione o caminho do seu arquivo em `templates/registry.json`:
 2. Choose one of the supported `rollRule` values (`"dice_pool_d20"`, `"d20_plus_mod"`, `"d100_under"`, `"dice_pool_d6"`), `theme` (`"purple"`, `"emerald"`, `"amber"`, `"sky"`, `"rose"`), and a Font Awesome 6 `icon`.
 3. Add `"./templates/systems/<system-name>.json"` to `templates/registry.json`.
 4. Test locally over HTTP (`python -m http.server 8080`), run `node scripts/verify.js` and `node scripts/test.js`, and open a Pull Request!
+
+---
+
+## 🌍 Guía en Español (Agregar una Plantilla de Sistema)
+
+1. Crea un archivo JSON en `templates/systems/<nombre-del-sistema>.json` siguiendo la estructura de ejemplo de arriba.
+2. Elige uno de los valores de `rollRule` soportados (`"dice_pool_d20"`, `"d20_plus_mod"`, `"d100_under"`, `"dice_pool_d6"`), un `theme` (`"purple"`, `"emerald"`, `"amber"`, `"sky"`, `"rose"`) y un `icon` gratuito de Font Awesome 6.
+3. Agrega `"./templates/systems/<nombre-del-sistema>.json"` a `templates/registry.json`.
+4. Prueba localmente por HTTP (`python -m http.server 8080`), ejecuta `node scripts/verify.js` y `node scripts/test.js`, y abre un Pull Request.

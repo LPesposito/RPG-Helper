@@ -3,6 +3,8 @@
 > **Mesa virtual de dados 3D com física realista e gerenciador modular de fichas para RPG de mesa.**  
 > Feito para quem não tem dados físicos em casa (ou quer mais tensão nas rolagens) e precisa acessar a ficha com praticidade no celular ou no computador.
 
+**Idioma / Language / Idioma:** **[Português](./README.md)** | [English](./README.en.md) | [Español](./README.es.md)
+
 **Acesse online:** https://lpesposito.github.io/RPG-Helper/
 
 ---
