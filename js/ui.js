@@ -6,6 +6,7 @@ import { triggerRoll, renderHistory } from './dice3d/roller.js';
 import { createSheetFromTemplate } from './sheets/templateLoader.js';
 import { renderActiveSheet } from './sheets/renderer.js';
 import { renderNewSheetTemplateOptions } from './sheets/modals.js';
+import { confirmAction } from './confirm.js';
 
 export function switchMainTab(tab) {
   state.activeTab = tab;
@@ -169,11 +170,18 @@ export function setupUIEvents() {
       showToast('Mantenha pelo menos 1 ficha na campanha.');
       return;
     }
-    camp.sheets = camp.sheets.filter(s => s.id !== sheet.id);
-    state.activeSheetId = camp.sheets[0].id;
-    saveAppStorage();
-    renderActiveSheet();
-    showToast('Ficha removida.');
+    confirmAction({
+      title: 'Excluir Ficha',
+      message: `Tem certeza que deseja excluir a ficha "${sheet.name}"? Esta ação não pode ser desfeita.`,
+      confirmLabel: 'Excluir',
+      onConfirm: () => {
+        camp.sheets = camp.sheets.filter(s => s.id !== sheet.id);
+        state.activeSheetId = camp.sheets[0].id;
+        saveAppStorage();
+        renderActiveSheet();
+        showToast('Ficha removida.');
+      }
+    });
   });
 
   document.getElementById('btn-export-sheet').addEventListener('click', () => {

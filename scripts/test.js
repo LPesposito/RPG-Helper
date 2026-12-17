@@ -8,6 +8,7 @@
  *  - paridade dos graus de treinamento com a documentação;
  *  - rótulo de rolagem espelhando a quantidade realmente rolada;
  *  - fonte dos rótulos das faces do D20 cabendo no triângulo inscrito;
+ *  - modal de confirmação antes de apagar ficha, remover campo ou item;
  *  - `scripts/verify.js` detectando regressões reais (e não passando em vazio).
  */
 const fs = require('fs');
@@ -200,6 +201,147 @@ async function main() {
   assert('createSingleDie marca apenas d4/d8/d20 como face triangular',
     /const triangularFace = type === 'd4' \|\| type === 'd8' \|\| type === 'd20'/.test(rollerSrc) &&
     /createFaceTexture\(String\(fn\.value\), colorHex, isD4, triangularFace\)/.test(rollerSrc));
+
+  // ---------------------------------------------- confirmação destrutiva
+  console.log('confirmação de ações destrutivas');
+  const makeConfirmTestDom = (omitId = null) => {
+    const elements = {};
+    const makeEl = () => {
+      const listeners = {};
+      const classes = new Set(['hidden']);
+      return {
+        textContent: '',
+        focused: false,
+        classList: {
+          add: (...names) => names.forEach(n => classes.add(n)),
+          remove: (...names) => names.forEach(n => classes.delete(n)),
+          contains: name => classes.has(name)
+        },
+        focus() { this.focused = true; },
+        addEventListener(type, fn) { (listeners[type] || (listeners[type] = [])).push(fn); },
+        fire(type, event = {}) { (listeners[type] || []).forEach(fn => fn({ target: null, ...event })); }
+      };
+    };
+    const ids = ['modal-confirm', 'modal-confirm-title', 'modal-confirm-message', 'modal-confirm-ok', 'modal-confirm-cancel', 'modal-confirm-close'];
+    for (const id of ids) if (id !== omitId) elements[id] = makeEl();
+    const docListeners = {};
+    globalThis.document = {
+      activeElement: null,
+      getElementById: id => elements[id] || null,
+      addEventListener(type, fn) { (docListeners[type] || (docListeners[type] = [])).push(fn); }
+    };
+    return {
+      el: id => elements[id],
+      pressKey(key) { (docListeners.keydown || []).forEach(fn => fn({ key })); }
+    };
+  };
+  let confirmCase = 0;
+  const freshConfirm = () => import(pathToFileURL(path.join(ROOT, 'js/confirm.js')).href + `?case=${++confirmCase}`);
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(' '));
+  try {
+    {
+      const dom = makeConfirmTestDom();
+      const { confirmAction } = await freshConfirm();
+      let confirmed = 0;
+      confirmAction({ title: 'Excluir Ficha', message: 'Tem certeza?', confirmLabel: 'Excluir', onConfirm: () => { confirmed += 1; } });
+      const modal = dom.el('modal-confirm');
+      assert('confirmAction abre o modal com título, mensagem, rótulo e foco em Cancelar',
+        !modal.classList.contains('hidden') && modal.classList.contains('flex') &&
+        dom.el('modal-confirm-title').textContent === 'Excluir Ficha' &&
+        dom.el('modal-confirm-message').textContent === 'Tem certeza?' &&
+        dom.el('modal-confirm-ok').textContent === 'Excluir' &&
+        dom.el('modal-confirm-cancel').focused === true);
+      dom.el('modal-confirm-cancel').fire('click');
+      assert('Cancelar fecha o modal sem executar a ação destrutiva',
+        modal.classList.contains('hidden') && confirmed === 0);
+    }
+    {
+      const dom = makeConfirmTestDom();
+      const { confirmAction } = await freshConfirm();
+      let confirmed = 0;
+      confirmAction({ title: 'Excluir', message: 'msg', onConfirm: () => { confirmed += 1; } });
+      dom.el('modal-confirm-ok').fire('click');
+      dom.el('modal-confirm-ok').fire('click');
+      assert('OK fecha o modal e executa a ação exatamente uma vez',
+        dom.el('modal-confirm').classList.contains('hidden') && confirmed === 1);
+    }
+    {
+      const dom = makeConfirmTestDom();
+      const { confirmAction } = await freshConfirm();
+      let confirmed = 0;
+      confirmAction({ title: 'Excluir', message: 'msg', onConfirm: () => { confirmed += 1; } });
+      dom.pressKey('Escape');
+      assert('Escape fecha o modal sem executar a ação',
+        dom.el('modal-confirm').classList.contains('hidden') && confirmed === 0);
+    }
+    {
+      const dom = makeConfirmTestDom();
+      const { confirmAction } = await freshConfirm();
+      let confirmed = 0;
+      confirmAction({ title: 'Excluir', message: 'msg', onConfirm: () => { confirmed += 1; } });
+      dom.el('modal-confirm').fire('click', { target: dom.el('modal-confirm-title') });
+      const stayedOpen = !dom.el('modal-confirm').classList.contains('hidden');
+      dom.el('modal-confirm').fire('click', { target: dom.el('modal-confirm') });
+      assert('clique no conteúdo não fecha; clique no backdrop fecha sem executar',
+        stayedOpen && dom.el('modal-confirm').classList.contains('hidden') && confirmed === 0);
+    }
+    {
+      makeConfirmTestDom('modal-confirm');
+      const { confirmAction } = await freshConfirm();
+      let confirmed = 0;
+      warnings.length = 0;
+      confirmAction({ title: 'Excluir', message: 'msg', onConfirm: () => { confirmed += 1; } });
+      assert('sem #modal-confirm no DOM a ação destrutiva é cancelada (fail-safe)',
+        confirmed === 0 && warnings.some(w => /ausente/.test(w)));
+    }
+    {
+      const dom = makeConfirmTestDom('modal-confirm-ok');
+      const { confirmAction } = await freshConfirm();
+      let confirmed = 0;
+      warnings.length = 0;
+      confirmAction({ title: 'Excluir', message: 'msg', onConfirm: () => { confirmed += 1; } });
+      confirmAction({ title: 'Excluir', message: 'msg', onConfirm: () => { confirmed += 1; } });
+      assert('markup parcial do modal cancela a ação sem travar o modal',
+        confirmed === 0 && dom.el('modal-confirm').classList.contains('hidden') &&
+        warnings.filter(w => /incompleto/.test(w)).length === 2);
+    }
+    {
+      const dom = makeConfirmTestDom();
+      const { confirmAction } = await freshConfirm();
+      confirmAction({ title: 'Excluir', message: 'msg', confirmLabel: '', onConfirm: () => {} });
+      assert('confirmLabel vazio usa o rótulo padrão Remover',
+        dom.el('modal-confirm-ok').textContent === 'Remover');
+    }
+
+    const htmlSrc = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    const confirmStart = htmlSrc.indexOf('id="modal-confirm"');
+    const confirmEnd = htmlSrc.indexOf('MODAL: ADICIONAR');
+    const confirmMarkup = confirmStart !== -1 && confirmEnd > confirmStart ? htmlSrc.slice(confirmStart, confirmEnd) : '';
+    assert('index.html tem o modal de confirmação com role=dialog, ARIA e todos os ids',
+      /id="modal-confirm"[^>]*role="dialog"/.test(confirmMarkup) &&
+      confirmMarkup.includes('aria-modal="true"') &&
+      confirmMarkup.includes('aria-labelledby="modal-confirm-title"') &&
+      confirmMarkup.includes('aria-describedby="modal-confirm-message"') &&
+      ['modal-confirm-title', 'modal-confirm-message', 'modal-confirm-ok', 'modal-confirm-cancel', 'modal-confirm-close']
+        .every(id => confirmMarkup.includes(`id="${id}"`)));
+    assert('botões do modal de confirmação têm type=button',
+      (confirmMarkup.match(/type="button" id="modal-confirm-(ok|cancel|close)"/g) || []).length === 3);
+
+    const uiSrc = fs.readFileSync(path.join(ROOT, 'js/ui.js'), 'utf8');
+    const rendererSrc = fs.readFileSync(path.join(ROOT, 'js/sheets/renderer.js'), 'utf8');
+    assert('ui.js e renderer.js passam as 5 ações destrutivas por confirmAction',
+      /btn-delete-sheet[\s\S]*?confirmAction\(\{[\s\S]*?title: 'Excluir Ficha'/.test(uiSrc) &&
+      (rendererSrc.match(/confirmAction\(\{/g) || []).length === 4 &&
+      /title: 'Remover Barra'/.test(rendererSrc) && /title: 'Remover Atributo'/.test(rendererSrc) &&
+      /title: 'Remover Poder'/.test(rendererSrc) && /title: 'Excluir Item'/.test(rendererSrc));
+    assert('remoções usam identidade (indexOf) em vez do índice capturado',
+      ['sheet.bars.indexOf(bar)', 'sheet.attributes.indexOf(attr)', 'sheet.powers.indexOf(pwr)', 'sheet.inventory.indexOf(item)']
+        .every(snippet => rendererSrc.includes(snippet)));
+  } finally {
+    console.warn = originalWarn;
+  }
 
   // ------------------------------------------------------------ verify.js
   console.log('scripts/verify.js (cópia isolada da árvore)');

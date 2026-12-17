@@ -3,6 +3,7 @@ import { saveAppStorage, getActiveCampaign, getActiveSheet, updateTopSheetBadge 
 import { rollFormulaOnTable } from '../dice3d/roller.js';
 import { getSystemTemplate, getThemeStyle } from './templateLoader.js';
 import { getAttributeRollHint, rollAttributeOnTable } from './rollEngine.js';
+import { confirmAction } from '../confirm.js';
 
 let openModalCallback = () => {};
 
@@ -381,9 +382,20 @@ function bindActiveSheetEvents(sheet) {
   document.querySelectorAll('[data-remove-bar]').forEach(btn => {
     btn.addEventListener('click', () => {
       const idx = Number(btn.dataset.removeBar);
-      sheet.bars.splice(idx, 1);
-      saveAppStorage();
-      renderActiveSheet();
+      const bar = sheet.bars[idx];
+      if (!bar) return;
+      confirmAction({
+        title: 'Remover Barra',
+        message: `Remover a barra "${bar.label}"?`,
+        confirmLabel: 'Remover',
+        onConfirm: () => {
+          const i = sheet.bars.indexOf(bar);
+          if (i === -1) return;
+          sheet.bars.splice(i, 1);
+          saveAppStorage();
+          renderActiveSheet();
+        }
+      });
     });
   });
 
@@ -407,9 +419,20 @@ function bindActiveSheetEvents(sheet) {
   document.querySelectorAll('[data-remove-attr]').forEach(btn => {
     btn.addEventListener('click', () => {
       const idx = Number(btn.dataset.removeAttr);
-      sheet.attributes.splice(idx, 1);
-      saveAppStorage();
-      renderActiveSheet();
+      const attr = sheet.attributes[idx];
+      if (!attr) return;
+      confirmAction({
+        title: 'Remover Atributo',
+        message: `Remover o atributo "${attr.name}" (${attr.id})?`,
+        confirmLabel: 'Remover',
+        onConfirm: () => {
+          const i = sheet.attributes.indexOf(attr);
+          if (i === -1) return;
+          sheet.attributes.splice(i, 1);
+          saveAppStorage();
+          renderActiveSheet();
+        }
+      });
     });
   });
 
@@ -464,9 +487,20 @@ function bindActiveSheetEvents(sheet) {
   document.querySelectorAll('[data-remove-power]').forEach(btn => {
     btn.addEventListener('click', () => {
       const idx = Number(btn.dataset.removePower);
-      sheet.powers.splice(idx, 1);
-      saveAppStorage();
-      renderActiveSheet();
+      const pwr = sheet.powers[idx];
+      if (!pwr) return;
+      confirmAction({
+        title: 'Remover Poder',
+        message: `Remover "${pwr.name}" da ficha?`,
+        confirmLabel: 'Remover',
+        onConfirm: () => {
+          const i = sheet.powers.indexOf(pwr);
+          if (i === -1) return;
+          sheet.powers.splice(i, 1);
+          saveAppStorage();
+          renderActiveSheet();
+        }
+      });
     });
   });
 
@@ -513,10 +547,21 @@ function bindActiveSheetEvents(sheet) {
     btn.addEventListener('click', e => {
       e.stopPropagation();
       const idx = Number(btn.dataset.removeInv);
-      sheet.inventory.splice(idx, 1);
-      saveAppStorage();
-      renderActiveSheet();
-      showToast('Item removido do inventário.');
+      const item = sheet.inventory[idx];
+      if (!item) return;
+      confirmAction({
+        title: 'Excluir Item',
+        message: `Excluir "${item.name}" do inventário?`,
+        confirmLabel: 'Excluir',
+        onConfirm: () => {
+          const i = sheet.inventory.indexOf(item);
+          if (i === -1) return;
+          sheet.inventory.splice(i, 1);
+          saveAppStorage();
+          renderActiveSheet();
+          showToast('Item removido do inventário.');
+        }
+      });
     });
   });
 
