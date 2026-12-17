@@ -450,6 +450,32 @@ async function main() {
       elsBySelector['[data-i18n-placeholder]'][0].attrs.placeholder === 'No skills found.' &&
       elsBySelector['[data-i18n-title]'][0].attrs.title === 'Center Camera' &&
       elsBySelector['[data-i18n-aria-label]'][0].attrs['aria-label'] === 'Language');
+
+    const htmlSrcI18n = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    const htmlKeys = [...new Set(
+      [...htmlSrcI18n.matchAll(/data-i18n(?:-placeholder|-title|-aria-label)?="([^"]+)"/g)].map(m => m[1])
+    )];
+    const ptDict = i18n.getDictionary('pt-BR');
+    const missingHtmlKeys = htmlKeys.filter(k => !Object.prototype.hasOwnProperty.call(ptDict, k));
+    assert('index.html: todas as chaves data-i18n* existem no dicionário pt-BR',
+      htmlKeys.length >= 50 && missingHtmlKeys.length === 0,
+      `keys=${htmlKeys.length} missing=${missingHtmlKeys.join(', ')}`);
+    const htmlIds = [...htmlSrcI18n.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
+    const dupHtmlIds = htmlIds.filter((id, i) => htmlIds.indexOf(id) !== i);
+    assert('index.html: ids únicos e seletor de idioma no header com opções pt-BR/en/es',
+      dupHtmlIds.length === 0 &&
+      htmlSrcI18n.indexOf('id="select-language"') > htmlSrcI18n.indexOf('<header') &&
+      htmlSrcI18n.indexOf('id="select-language"') < htmlSrcI18n.indexOf('<div id="table-top-actions"') &&
+      ['value="pt-BR"', 'value="en"', 'value="es"'].every(v => htmlSrcI18n.includes(v)),
+      `dups=${dupHtmlIds.join(', ')}`);
+    const uiSrcI18n = fs.readFileSync(path.join(ROOT, 'js/ui.js'), 'utf8');
+    const mainSrcI18n = fs.readFileSync(path.join(ROOT, 'js/main.js'), 'utf8');
+    assert('ui.js: seletor chama setLanguage e refreshLocaleUI re-sincroniza os rótulos dinâmicos',
+      /getElementById\('select-language'\)/.test(uiSrcI18n) &&
+      /addEventListener\('change'[\s\S]*?setLanguage\(e\.target\.value\)/.test(uiSrcI18n) &&
+      /export function refreshLocaleUI\(\)[\s\S]*?syncDiceControlsUI\(\)[\s\S]*?setDockCollapsed\(state\.isDockCollapsed\)[\s\S]*?getElementById\('tray-shape-label'\)/.test(uiSrcI18n));
+    assert('main.js: troca de idioma re-renderiza a ficha, aplica estáticos e refreshLocaleUI',
+      /onLanguageChange\([\s\S]*?renderActiveSheet\(\);[\s\S]*?applyStaticTranslations\(\);[\s\S]*?refreshLocaleUI\(\);/.test(mainSrcI18n));
   } finally {
     globalThis.localStorage = originalLocalStorage;
     globalThis.document = originalDocument;

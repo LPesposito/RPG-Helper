@@ -7,6 +7,7 @@ import { createSheetFromTemplate } from './sheets/templateLoader.js';
 import { renderActiveSheet } from './sheets/renderer.js';
 import { renderNewSheetTemplateOptions } from './sheets/modals.js';
 import { confirmAction } from './confirm.js';
+import { t, getLanguage, setLanguage } from './i18n.js';
 
 export function switchMainTab(tab) {
   state.activeTab = tab;
@@ -41,11 +42,28 @@ export function setDockCollapsed(collapsed) {
   if (collapsed) {
     dockWrapper.classList.add('dock-collapsed');
     dockChevron.style.transform = 'rotate(180deg)';
-    dockToggleLabel.textContent = 'Mostrar Controles';
+    dockToggleLabel.textContent = t('dock.showControls');
   } else {
     dockWrapper.classList.remove('dock-collapsed');
     dockChevron.style.transform = 'rotate(0deg)';
-    dockToggleLabel.textContent = 'Ver Mesa';
+    dockToggleLabel.textContent = t('dock.showTable');
+  }
+}
+
+/** Re-sincroniza os rótulos dinâmicos (dock, formato da mesa, seletor) após trocar o idioma. */
+export function refreshLocaleUI() {
+  syncDiceControlsUI();
+  setDockCollapsed(state.isDockCollapsed);
+  const trayLabel = document.getElementById('tray-shape-label');
+  if (trayLabel) {
+    trayLabel.textContent = state.trayShape === 'octagonal' ? t('shapes.octagonal') : t('shapes.rectangular');
+  }
+  const langSelect = document.getElementById('select-language');
+  if (langSelect) langSelect.value = getLanguage();
+  const toastBox = document.getElementById('toast-box');
+  const toastMsg = document.getElementById('toast-msg');
+  if (toastBox && toastMsg && toastBox.classList.contains('opacity-0')) {
+    toastMsg.textContent = t('toast.ready');
   }
 }
 
@@ -77,7 +95,7 @@ export function syncDiceControlsUI() {
     qtyWrapper.classList.add('opacity-75');
     qtyMinus.disabled = true;
     qtyPlus.disabled = true;
-    const tag = state.rollMode === 'advantage' ? 'VANT' : 'DESV';
+    const tag = state.rollMode === 'advantage' ? t('roll.advTag') : t('roll.disTag');
     document.getElementById('roll-btn-label').textContent = `${state.quantity}${state.dieType.toUpperCase()}${modStr} (${tag})`;
   } else {
     document.getElementById('qty-display').textContent = state.quantity;
@@ -92,6 +110,16 @@ export function setupUIEvents() {
   // Navegação principal
   document.getElementById('nav-tab-table').addEventListener('click', () => switchMainTab('table'));
   document.getElementById('nav-tab-sheets').addEventListener('click', () => switchMainTab('sheets'));
+
+  // Seletor de idioma
+  const langSelect = document.getElementById('select-language');
+  if (langSelect) {
+    langSelect.value = getLanguage();
+    langSelect.addEventListener('change', e => {
+      setLanguage(e.target.value);
+      e.target.value = getLanguage();
+    });
+  }
 
   // Seletores de campanha e ficha
   document.getElementById('select-campaign').addEventListener('change', e => {
@@ -330,8 +358,9 @@ export function setupUIEvents() {
     state.trayShape = state.trayShape === 'rectangular' ? 'octagonal' : 'rectangular';
     buildDiceTray(state.trayShape);
     const isOct = state.trayShape === 'octagonal';
-    document.getElementById('tray-shape-label').textContent = isOct ? 'Octogonal' : 'Retangular';
-    showToast(`Mesa alterada para ${isOct ? 'Octogonal' : 'Retangular'}`);
+    const shapeName = isOct ? t('shapes.octagonal') : t('shapes.rectangular');
+    document.getElementById('tray-shape-label').textContent = shapeName;
+    showToast(t('toast.trayShapeChanged', { shape: shapeName }));
   });
 
   const historyDrawer = document.getElementById('history-drawer');

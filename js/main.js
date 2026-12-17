@@ -7,7 +7,7 @@ import { loadSystemTemplates } from './sheets/templateLoader.js';
 import { registerRollEngineSync } from './sheets/rollEngine.js';
 import { renderActiveSheet, registerRendererModalOpener } from './sheets/renderer.js';
 import { openAddModuleModal, setupModuleModalEvents } from './sheets/modals.js';
-import { switchMainTab, setDockCollapsed, syncDiceControlsUI, setupUIEvents } from './ui.js';
+import { switchMainTab, setDockCollapsed, syncDiceControlsUI, setupUIEvents, refreshLocaleUI } from './ui.js';
 import { loadLanguage, applyStaticTranslations, onLanguageChange } from './i18n.js';
 
 async function initApp() {
@@ -37,10 +37,11 @@ async function initApp() {
   onLanguageChange(() => {
     renderActiveSheet();
     applyStaticTranslations();
+    refreshLocaleUI();
   });
   setupModuleModalEvents();
   setupUIEvents();
-  syncDiceControlsUI();
+  refreshLocaleUI();
   renderActiveSheet();
 
   // 6. Iniciar loop de física/renderização e rolagem inicial
