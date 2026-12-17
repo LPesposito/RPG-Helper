@@ -1,0 +1,112 @@
+{
+  "id": "ordem",
+  "name": "Ordem Paranormal RPG",
+  "shortName": "Ordem",
+  "description": "Atributos (AGI, FOR, INT, PRE, VIG), barras de PV, SAN, PE e PD, lista completa de perícias com graus de treinamento e rituais/poderes.",
+  "icon": "fa-eye",
+  "theme": "purple",
+  "author": "RPG Helper 3D",
+  "rollRule": "dice_pool_d20",
+  "trainingOptions": [
+    { "label": "Destreinado (+0)", "shortLabel": "+0", "value": 0 },
+    { "label": "Treinado (+5)", "shortLabel": "+5", "value": 5 },
+    { "label": "Veterano (+10)", "shortLabel": "+10", "value": 10 },
+    { "label": "Expert (+15)", "shortLabel": "+15", "value": 15 }
+  ],
+  "defaultSheet": {
+    "subtitle": "Combatente / Especialista / Ocultista • NEX 5%",
+    "details": [
+      { "label": "Origem", "value": "Investigador" },
+      { "label": "Classe", "value": "Especialista" },
+      { "label": "NEX", "value": "5%" },
+      { "label": "Defesa", "value": "12" },
+      { "label": "Deslocamento", "value": "9m" }
+    ],
+    "bars": [
+      { "id": "pv", "label": "Vida (PV)", "current": 20, "max": 20, "color": "#ef4444" },
+      { "id": "san", "label": "Sanidade (SAN)", "current": 16, "max": 16, "color": "#3b82f6" },
+      { "id": "pe", "label": "Esforço (PE)", "current": 4, "max": 4, "color": "#f59e0b" },
+      { "id": "pd", "label": "Determinação (PD)", "current": 10, "max": 10, "color": "#a855f7" }
+    ],
+    "attributes": [
+      { "id": "AGI", "name": "Agilidade", "value": 2 },
+      { "id": "FOR", "name": "Força", "value": 1 },
+      { "id": "INT", "name": "Intelecto", "value": 2 },
+      { "id": "PRE", "name": "Presença", "value": 2 },
+      { "id": "VIG", "name": "Vigor", "value": 1 }
+    ],
+    "skills": [
+      { "name": "Acrobacia", "attr": "AGI", "training": 0, "bonus": 0 },
+      { "name": "Adestramento", "attr": "PRE", "training": 0, "bonus": 0 },
+      { "name": "Artes", "attr": "PRE", "training": 0, "bonus": 0 },
+      { "name": "Atletismo", "attr": "FOR", "training": 0, "bonus": 0 },
+      { "name": "Atualidades", "attr": "INT", "training": 0, "bonus": 0 },
+      { "name": "Ciências", "attr": "INT", "training": 0, "bonus": 0 },
+      { "name": "Crime", "attr": "AGI", "training": 0, "bonus": 0 },
+      { "name": "Diplomacia", "attr": "PRE", "training": 0, "bonus": 0 },
+      { "name": "Enganação", "attr": "PRE", "training": 0, "bonus": 0 },
+      { "name": "Fortitude", "attr": "VIG", "training": 0, "bonus": 0 },
+      { "name": "Furtividade", "attr": "AGI", "training": 0, "bonus": 0 },
+      { "name": "Iniciativa", "attr": "AGI", "training": 0, "bonus": 0 },
+      { "name": "Intimidação", "attr": "PRE", "training": 0, "bonus": 0 },
+      { "name": "Intuição", "attr": "PRE", "training": 0, "bonus": 0 },
+      { "name": "Investigação", "attr": "INT", "training": 0, "bonus": 0 },
+      { "name": "Luta", "attr": "FOR", "training": 0, "bonus": 0 },
+      { "name": "Medicina", "attr": "INT", "training": 0, "bonus": 0 },
+      { "name": "Ocultismo", "attr": "INT", "training": 5, "bonus": 0 },
+      { "name": "Percepção", "attr": "PRE", "training": 0, "bonus": 0 },
+      { "name": "Pilotagem", "attr": "AGI", "training": 0, "bonus": 0 },
+      { "name": "Pontaria", "attr": "AGI", "training": 0, "bonus": 0 },
+      { "name": "Profissão", "attr": "INT", "training": 0, "bonus": 0 },
+      { "name": "Reflexos", "attr": "AGI", "training": 0, "bonus": 0 },
+      { "name": "Religião", "attr": "PRE", "training": 0, "bonus": 0 },
+      { "name": "Sobrevivência", "attr": "INT", "training": 0, "bonus": 0 },
+      { "name": "Tática", "attr": "INT", "training": 0, "bonus": 0 },
+      { "name": "Tecnologia", "attr": "INT", "training": 0, "bonus": 0 },
+      { "name": "Vontade", "attr": "PRE", "training": 0, "bonus": 0 }
+    ],
+    "powers": [
+      {
+        "id": "pwr_1",
+        "name": "Ataque Furtivo / Tiro Preciso",
+        "cost": "1 PE",
+        "formula": "1d6+2",
+        "description": "Causa dano adicional ao atingir um alvo desprevenido ou flanqueado."
+      },
+      {
+        "id": "pwr_2",
+        "name": "Ritual: Cicatrização",
+        "cost": "1 PE • Morte",
+        "formula": "2d8+2",
+        "description": "Acelera o tempo ao redor de ferimentos para estancar sangramentos e recuperar PV."
+      }
+    ],
+    "inventory": [
+      {
+        "id": "inv_1",
+        "icon": "fa-gun",
+        "name": "Pistola Leve",
+        "qty": 1,
+        "slots": "1 Espaço • Cat. I",
+        "description": "Dano 1d12 balístico, crítico 18, alcance curto. Acompanha 2 pentes."
+      },
+      {
+        "id": "inv_2",
+        "icon": "fa-lightbulb",
+        "name": "Lanterna Tática",
+        "qty": 1,
+        "slots": "1 Espaço • Cat. 0",
+        "description": "Ilumina um cone de 9 metros e fornece +2 em testes de Percepção no escuro."
+      },
+      {
+        "id": "inv_3",
+        "icon": "fa-kit-medical",
+        "name": "Kit de Primeiros Socorros",
+        "qty": 1,
+        "slots": "1 Espaço • Cat. 0",
+        "description": "Permite realizar testes de Medicina para estabilizar aliados morrendo."
+      }
+    ],
+    "notes": "Pistas encontradas na cena de investigação, contatos da Ordo Realitas e anotações da sessão..."
+  }
+}

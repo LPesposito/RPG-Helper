@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>RPG Helper 3D — Dados & Fichas Modulares</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js & Cannon.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js"></script>
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <!-- Google Fonts: Inter & Cinzel -->
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body class="select-none">
+
+  <!-- Container do Canvas 3D -->
+  <div id="canvas-container"></div>
+
+  <!-- Notificação Flutuante (Toast) -->
+  <div id="toast-box" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-300 w-[92%] max-w-sm">
+    <div class="glass-panel px-4 py-2.5 rounded-full text-xs sm:text-sm font-medium text-amber-200 border border-amber-500/30 flex items-center justify-center gap-2 shadow-xl text-center">
+      <i class="fa-solid fa-dice-d20 text-amber-400 shrink-0"></i>
+      <span id="toast-msg" class="truncate">Pronto para rolar!</span>
+    </div>
+  </div>
+
+  <!-- Barra de Navegação Superior Global -->
+  <header class="fixed top-0 left-0 right-0 z-30 p-2 sm:p-3 pointer-events-none">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-2 pointer-events-auto">
+      <!-- Marca -->
+      <div class="glass-panel px-3 py-1.5 sm:px-4 sm:py-2 rounded-2xl flex items-center gap-2.5 shrink-0">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-500 to-red-600 flex items-center justify-center shadow-lg">
+          <i class="fa-solid fa-dice-d20 text-slate-950 text-base"></i>
+        </div>
+        <div class="hidden sm:block">
+          <h1 class="font-rpg text-xs sm:text-base font-bold tracking-wider text-amber-100 leading-none">RPG HELPER</h1>
+          <p class="text-[9px] sm:text-[10px] text-slate-400 mt-0.5 leading-none">Mesa 3D & Fichas</p>
+        </div>
+      </div>
+
+      <!-- Alternador de Telas (Mesa 3D vs Fichas) -->
+      <nav class="glass-panel p-1 rounded-2xl flex items-center gap-1 shadow-xl">
+        <button id="nav-tab-table" class="px-3.5 py-1.5 sm:px-5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all bg-amber-500 text-slate-950 shadow-md">
+          <i class="fa-solid fa-dice-d20"></i>
+          <span>Mesa 3D</span>
+        </button>
+        <button id="nav-tab-sheets" class="px-3.5 py-1.5 sm:px-5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all text-slate-300 hover:text-white hover:bg-slate-800/70">
+          <i class="fa-solid fa-scroll"></i>
+          <span>Fichas</span>
+          <span id="nav-sheet-badge" class="hidden md:inline-block text-[10px] px-1.5 py-0.5 rounded-md bg-slate-800 text-amber-300 font-semibold max-w-[95px] truncate">Agente</span>
+        </button>
+      </nav>
+
+      <!-- Ações Rápidas da Mesa (Visíveis apenas na aba Mesa 3D) -->
+      <div id="table-top-actions" class="flex items-center gap-1.5">
+        <button id="btn-toggle-tray-shape" title="Alternar formato da mesa (Retangular / Octogonal)" class="glass-panel hover:bg-slate-800/90 active:scale-95 text-slate-200 px-2.5 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-draw-polygon text-amber-400"></i>
+          <span id="tray-shape-label" class="hidden sm:inline">Retangular</span>
+        </button>
+        <button id="btn-reset-cam" title="Centralizar Câmera" class="glass-panel hover:bg-slate-800/90 active:scale-95 text-slate-200 px-2.5 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-video text-amber-400"></i>
+          <span class="hidden md:inline">Câmera</span>
+        </button>
+        <button id="btn-toggle-history" title="Histórico de Rolagens" class="glass-panel hover:bg-slate-800/90 active:scale-95 text-slate-200 px-2.5 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 transition relative">
+          <i class="fa-solid fa-clock-rotate-left text-amber-400"></i>
+          <span class="hidden md:inline">Histórico</span>
+          <span id="history-badge" class="hidden bg-red-600 text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== TELA 1: MESA 3D ==================== -->
+  <div id="view-table">
+    <!-- Banner Flutuante de Resultado -->
+    <div id="result-overlay" class="fixed top-16 sm:top-20 left-1/2 -translate-x-1/2 z-20 pointer-events-none hidden w-[92%] max-w-md">
+      <div class="glass-panel px-4 py-2.5 sm:px-6 sm:py-3 rounded-2xl text-center border border-amber-500/35 shadow-2xl pop-in pointer-events-auto">
+        <div class="flex items-center justify-center gap-2 mb-0.5">
+          <span id="result-formula" class="text-[10px] sm:text-xs uppercase tracking-widest text-amber-400 font-bold">1d20</span>
+          <span id="result-mode-tag" class="hidden text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full font-bold"></span>
+        </div>
+        <div id="result-total" class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight leading-none my-1">20</div>
+        <div id="result-breakdown" class="flex flex-wrap items-center justify-center gap-1.5 mt-1.5 text-xs text-slate-300"></div>
+      </div>
+    </div>
+
+    <!-- Gaveta Lateral de Histórico -->
+    <aside id="history-drawer" class="fixed top-16 sm:top-20 right-2 sm:right-4 z-30 w-72 sm:w-80 max-h-[55vh] glass-panel rounded-2xl p-4 hidden flex-col">
+      <div class="flex items-center justify-between border-b border-slate-700/60 pb-2.5 mb-2.5">
+        <h2 class="text-xs sm:text-sm font-bold text-amber-200 flex items-center gap-2">
+          <i class="fa-solid fa-scroll text-amber-400"></i> Histórico da Mesa
+        </h2>
+        <div class="flex items-center gap-2">
+          <button id="btn-clear-history" class="text-[11px] text-slate-400 hover:text-red-400 transition">Limpar</button>
+          <button id="btn-close-history" class="text-slate-400 hover:text-white p-1">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+      <div id="history-list" class="overflow-y-auto space-y-2 pr-1 flex-1 text-xs">
+        <p class="text-slate-500 text-center py-6">Nenhuma rolagem feita ainda.</p>
+      </div>
+    </aside>
+
+    <!-- Painel Inferior Retrátil de Controles de Rolagem -->
+    <footer id="bottom-dock-wrapper" class="fixed bottom-0 left-0 right-0 z-20 px-2 pb-2 sm:px-4 sm:pb-4 pointer-events-none flex flex-col items-center">
+      <!-- Alça para Recolher/Expandir UI -->
+      <div class="pointer-events-auto mb-1.5 flex items-center gap-2">
+        <button id="btn-toggle-dock" class="glass-panel hover:bg-slate-800/95 active:scale-95 text-slate-200 px-3.5 py-1 rounded-full text-[11px] font-semibold border border-slate-600/40 flex items-center gap-1.5 shadow-lg transition">
+          <i id="dock-chevron" class="fa-solid fa-chevron-down text-amber-400 text-[10px] transition-transform duration-300"></i>
+          <span id="dock-toggle-label">Ver Mesa</span>
+        </button>
+
+        <button id="btn-auto-hide-toggle" title="Ocultar controles automaticamente enquanto os dados rolam" class="glass-panel hover:bg-slate-800/95 active:scale-95 px-2.5 py-1 rounded-full text-[11px] font-medium border border-amber-500/40 text-amber-300 flex items-center gap-1.5 shadow-lg transition">
+          <i id="auto-hide-icon" class="fa-solid fa-eye-slash text-[10px]"></i>
+          <span class="hidden sm:inline">Auto-ocultar</span>
+        </button>
+      </div>
+
+      <!-- Painel Principal -->
+      <div class="w-full max-w-4xl glass-panel rounded-3xl p-3 sm:p-4 pointer-events-auto">
+        <!-- Linha 1: Tipos de Dados -->
+        <div class="grid grid-cols-7 gap-1 sm:gap-2 mb-2.5 sm:mb-3">
+          <button data-die="d4" class="dice-btn py-2 sm:py-2.5 rounded-xl bg-slate-800/80 border border-slate-700/70 text-slate-200 flex flex-col items-center justify-center gap-0.5">
+            <span class="text-xs sm:text-sm font-bold">D4</span>
+            <span class="text-[9px] sm:text-[10px] opacity-70">4 faces</span>
+          </button>
+          <button data-die="d6" class="dice-btn py-2 sm:py-2.5 rounded-xl bg-slate-800/80 border border-slate-700/70 text-slate-200 flex flex-col items-center justify-center gap-0.5">
+            <span class="text-xs sm:text-sm font-bold">D6</span>
+            <span class="text-[9px] sm:text-[10px] opacity-70">6 faces</span>
+          </button>
+          <button data-die="d8" class="dice-btn py-2 sm:py-2.5 rounded-xl bg-slate-800/80 border border-slate-700/70 text-slate-200 flex flex-col items-center justify-center gap-0.5">
+            <span class="text-xs sm:text-sm font-bold">D8</span>
+            <span class="text-[9px] sm:text-[10px] opacity-70">8 faces</span>
+          </button>
+          <button data-die="d10" class="dice-btn py-2 sm:py-2.5 rounded-xl bg-slate-800/80 border border-slate-700/70 text-slate-200 flex flex-col items-center justify-center gap-0.5">
+            <span class="text-xs sm:text-sm font-bold">D10</span>
+            <span class="text-[9px] sm:text-[10px] opacity-70">10 faces</span>
+          </button>
+          <button data-die="d12" class="dice-btn py-2 sm:py-2.5 rounded-xl bg-slate-800/80 border border-slate-700/70 text-slate-200 flex flex-col items-center justify-center gap-0.5">
+            <span class="text-xs sm:text-sm font-bold">D12</span>
+            <span class="text-[9px] sm:text-[10px] opacity-70">12 faces</span>
+          </button>
+          <button data-die="d20" class="dice-btn active py-2 sm:py-2.5 rounded-xl bg-slate-800/80 border border-slate-700/70 text-slate-200 flex flex-col items-center justify-center gap-0.5">
+            <span class="text-xs sm:text-sm font-bold">D20</span>
+            <span class="text-[9px] sm:text-[10px] opacity-70">20 faces</span>
+          </button>
+          <button data-die="d100" class="dice-btn py-2 sm:py-2.5 rounded-xl bg-slate-800/80 border border-slate-700/70 text-slate-200 flex flex-col items-center justify-center gap-0.5">
+            <span class="text-xs sm:text-sm font-bold">D100</span>
+            <span class="text-[9px] sm:text-[10px] opacity-70">100%</span>
+          </button>
+        </div>
+
+        <!-- Linha 2: Modo (Normal / Vantagem / Desvantagem) e Modificador -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 sm:mb-3 pb-2.5 sm:pb-3 border-b border-slate-700/50">
+          <div class="flex items-center bg-slate-900/85 p-1 rounded-xl border border-slate-700/60 flex-1 min-w-[205px]">
+            <button data-mode="normal" class="mode-btn active-normal flex-1 py-1.5 px-2 rounded-lg text-[11px] sm:text-xs font-semibold border border-transparent text-center">
+              Normal
+            </button>
+            <button data-mode="advantage" class="mode-btn flex-1 py-1.5 px-2 rounded-lg text-[11px] sm:text-xs font-semibold text-slate-400 hover:text-emerald-300 border border-transparent text-center flex items-center justify-center gap-1">
+              <i class="fa-solid fa-angles-up text-[10px]"></i> Vantagem
+            </button>
+            <button data-mode="disadvantage" class="mode-btn flex-1 py-1.5 px-2 rounded-lg text-[11px] sm:text-xs font-semibold text-slate-400 hover:text-rose-300 border border-transparent text-center flex items-center justify-center gap-1">
+              <i class="fa-solid fa-angles-down text-[10px]"></i> Desvant.
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1.5 bg-slate-900/85 px-2.5 py-1 rounded-xl border border-slate-700/60">
+            <span class="text-[11px] text-slate-400 font-medium">Mod:</span>
+            <button id="btn-mod-minus" class="w-6 h-6 rounded-md bg-slate-800 hover:bg-slate-700 active:scale-90 flex items-center justify-center text-slate-200">
+              <i class="fa-solid fa-minus text-[10px]"></i>
+            </button>
+            <span id="mod-display" class="w-8 text-center font-bold text-xs sm:text-sm text-amber-300">+0</span>
+            <button id="btn-mod-plus" class="w-6 h-6 rounded-md bg-slate-800 hover:bg-slate-700 active:scale-90 flex items-center justify-center text-slate-200">
+              <i class="fa-solid fa-plus text-[10px]"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Linha 3: Quantidade, Cor dos Dados e Botão Rolar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+          <div id="qty-wrapper" class="flex items-center gap-1.5 bg-slate-900/85 px-2.5 py-1.5 rounded-2xl border border-slate-700/60 transition-opacity">
+            <span class="text-[11px] sm:text-xs text-slate-400 font-medium">Qtd:</span>
+            <button id="btn-qty-minus" class="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-90 flex items-center justify-center text-slate-200 transition">
+              <i class="fa-solid fa-minus text-xs"></i>
+            </button>
+            <span id="qty-display" class="w-6 text-center font-extrabold text-sm sm:text-base text-white">1</span>
+            <button id="btn-qty-plus" class="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-90 flex items-center justify-center text-slate-200 transition">
+              <i class="fa-solid fa-plus text-xs"></i>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1.5 sm:gap-2 bg-slate-900/85 px-2.5 py-1.5 rounded-2xl border border-slate-700/60">
+            <span class="text-[11px] text-slate-400 hidden md:inline">Cor:</span>
+            <button data-color="#dc2626" title="Rubi" class="swatch-btn active w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-red-600 transition"></button>
+            <button data-color="#2563eb" title="Safira" class="swatch-btn w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-blue-600 transition"></button>
+            <button data-color="#059669" title="Esmeralda" class="swatch-btn w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-emerald-600 transition"></button>
+            <button data-color="#7c3aed" title="Ametista" class="swatch-btn w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-violet-600 transition"></button>
+            <button data-color="#1e293b" title="Obsidiana" class="swatch-btn w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-slate-800 border border-slate-500 transition"></button>
+
+            <div class="relative flex items-center justify-center ml-0.5 pl-1.5 border-l border-slate-700/80" title="Escolher cor personalizada">
+              <input type="color" id="custom-color-input" value="#f59e0b" class="w-6 h-6 sm:w-7 sm:h-7 rounded-full cursor-pointer" />
+              <i class="fa-solid fa-palette text-[9px] text-white pointer-events-none absolute drop-shadow"></i>
+            </div>
+          </div>
+
+          <button id="btn-roll" class="roll-btn flex-1 min-w-[130px] py-2.5 sm:py-3 px-4 sm:px-6 rounded-2xl font-extrabold text-sm sm:text-base tracking-wide text-white flex items-center justify-center gap-2 uppercase">
+            <i class="fa-solid fa-dice text-base sm:text-lg"></i>
+            <span>Rolar <span id="roll-btn-label">1D20</span></span>
+          </button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==================== TELA 2: FICHAS MODULARES ==================== -->
+  <main id="view-sheets" class="fixed inset-0 z-20 pt-16 sm:pt-20 pb-6 px-2.5 sm:px-4 overflow-y-auto hidden bg-slate-950/92 backdrop-blur-md">
+    <div class="max-w-5xl mx-auto space-y-4 pb-16">
+
+      <!-- Barra de Seleção de Campanha e Personagem -->
+      <section class="glass-panel rounded-3xl p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 flex-1">
+          <!-- Seletor de Campanha -->
+          <div>
+            <label class="text-[10px] uppercase tracking-wider text-slate-400 font-bold block mb-1">
+              <i class="fa-solid fa-book-skull text-amber-400 mr-1"></i> Campanha
+            </label>
+            <div class="flex items-center gap-1.5">
+              <select id="select-campaign" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-white focus:outline-none focus:border-amber-500"></select>
+              <button id="btn-new-campaign" title="Nova Campanha" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700/80 shrink-0">
+                <i class="fa-solid fa-folder-plus text-xs"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Seletor de Personagem -->
+          <div>
+            <label class="text-[10px] uppercase tracking-wider text-slate-400 font-bold block mb-1">
+              <i class="fa-solid fa-user-shield text-emerald-400 mr-1"></i> Personagem / NPC
+            </label>
+            <div class="flex items-center gap-1.5">
+              <select id="select-character" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-white focus:outline-none focus:border-amber-500"></select>
+              <button id="btn-open-new-sheet-modal" title="Criar Nova Ficha" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1 shrink-0 shadow">
+                <i class="fa-solid fa-plus"></i>
+                <span>Ficha</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Utilitários da Ficha (Exportar, Importar, Excluir) -->
+        <div class="flex items-center justify-end gap-2 pt-2 md:pt-4 border-t md:border-t-0 border-slate-800">
+          <button id="btn-export-sheet" title="Exportar Ficha (JSON)" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700/70 flex items-center gap-1.5">
+            <i class="fa-solid fa-download text-amber-400"></i>
+            <span>Exportar</span>
+          </button>
+          <label title="Importar Ficha (JSON)" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700/70 flex items-center gap-1.5 cursor-pointer">
+            <i class="fa-solid fa-upload text-sky-400"></i>
+            <span>Importar</span>
+            <input type="file" id="input-import-sheet" accept=".json" class="hidden" />
+          </label>
+          <button id="btn-delete-sheet" title="Excluir Ficha Atual" class="p-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/80 text-rose-300 border border-rose-800/50">
+            <i class="fa-solid fa-trash-can text-xs"></i>
+          </button>
+        </div>
+      </section>
+
+      <!-- Container onde a Ficha Ativa é Renderizada -->
+      <div id="active-sheet-container" class="space-y-4"></div>
+
+    </div>
+  </main>
+
+  <!-- ==================== MODAL: CRIAR NOVA FICHA ==================== -->
+  <div id="modal-new-sheet" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="glass-panel w-full max-w-md rounded-3xl p-5 border border-slate-700/80 space-y-4 pop-in">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="font-rpg text-base sm:text-lg font-bold text-amber-200 flex items-center gap-2">
+          <i class="fa-solid fa-file-circle-plus text-amber-400"></i> Nova Ficha de Personagem
+        </h3>
+        <button id="btn-close-new-sheet-modal" class="text-slate-400 hover:text-white p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="text-xs font-semibold text-slate-300 block mb-1">Nome do Personagem / Criatura</label>
+          <input type="text" id="new-sheet-name" placeholder="Ex: Arthur Cervero, Zumbi de Sangue..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500" />
+        </div>
+
+        <div>
+          <label class="text-xs font-semibold text-slate-300 block mb-1.5">Escolha o Template do Sistema</label>
+          <div id="new-sheet-template-list" class="grid grid-cols-1 gap-2.5 max-h-[42vh] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button id="btn-cancel-new-sheet" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800">Cancelar</button>
+        <button id="btn-confirm-new-sheet" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-lg">Criar Ficha</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: NOVA CAMPANHA ==================== -->
+  <div id="modal-new-campaign" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="glass-panel w-full max-w-sm rounded-3xl p-5 border border-slate-700/80 space-y-4 pop-in">
+      <h3 class="font-rpg text-base font-bold text-amber-200 flex items-center gap-2">
+        <i class="fa-solid fa-folder-plus text-amber-400"></i> Nova Campanha
+      </h3>
+      <div>
+        <label class="text-xs font-semibold text-slate-300 block mb-1">Nome da Campanha</label>
+        <input type="text" id="new-campaign-name" placeholder="Ex: O Segredo na Ilha, Mesa de Sábado..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500" />
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button id="btn-cancel-campaign" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800">Cancelar</button>
+        <button id="btn-confirm-campaign" class="px-5 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950">Criar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADICIONAR / EDITAR MÓDULO ==================== -->
+  <div id="modal-add-module" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="glass-panel w-full max-w-md rounded-3xl p-5 border border-slate-700/80 space-y-4 pop-in">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <h3 id="modal-module-title" class="font-rpg text-base font-bold text-amber-200">Adicionar Item</h3>
+        <button id="btn-close-module-modal" class="text-slate-400 hover:text-white p-1">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="modal-module-body" class="space-y-3"></div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button id="btn-cancel-module" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800">Cancelar</button>
+        <button id="btn-confirm-module" class="px-5 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950">Adicionar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Aplicação Modular (ES Modules) -->
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,69 @@
+{
+  "id": "generic",
+  "name": "Sistema Livre / Modular",
+  "shortName": "Livre",
+  "description": "Ficha em branco altamente personalizável para D&D, Tormenta, Call of Cthulhu ou sistemas próprios.",
+  "icon": "fa-cubes",
+  "theme": "emerald",
+  "author": "RPG Helper 3D",
+  "rollRule": "d20_plus_mod",
+  "trainingOptions": [
+    { "label": "Destreinado (+0)", "shortLabel": "+0", "value": 0 },
+    { "label": "Treinado (+5)", "shortLabel": "+5", "value": 5 },
+    { "label": "Veterano (+10)", "shortLabel": "+10", "value": 10 },
+    { "label": "Expert (+15)", "shortLabel": "+15", "value": 15 }
+  ],
+  "defaultSheet": {
+    "subtitle": "Nível 1 • Aventureiro",
+    "details": [
+      { "label": "Raça / Linhagem", "value": "Humano" },
+      { "label": "Classe / Arquétipo", "value": "Guerreiro" },
+      { "label": "Armadura / CA", "value": "15" }
+    ],
+    "bars": [
+      { "id": "hp", "label": "Pontos de Vida", "current": 25, "max": 25, "color": "#ef4444" },
+      { "id": "mp", "label": "Mana / Energia", "current": 10, "max": 10, "color": "#3b82f6" }
+    ],
+    "attributes": [
+      { "id": "FOR", "name": "Força", "value": 2 },
+      { "id": "DES", "name": "Destreza", "value": 1 },
+      { "id": "CON", "name": "Constituição", "value": 2 },
+      { "id": "INT", "name": "Inteligência", "value": 0 },
+      { "id": "SAB", "name": "Sabedoria", "value": 1 },
+      { "id": "CAR", "name": "Carisma", "value": 0 }
+    ],
+    "skills": [
+      { "name": "Percepção", "attr": "SAB", "training": 2, "bonus": 0 },
+      { "name": "Atletismo", "attr": "FOR", "training": 2, "bonus": 0 },
+      { "name": "Furtividade", "attr": "DES", "training": 2, "bonus": 0 }
+    ],
+    "powers": [
+      {
+        "id": "pwr_gen_1",
+        "name": "Ataque Básico",
+        "cost": "Ação Padrão",
+        "formula": "1d8+2",
+        "description": "Golpe físico corpo a corpo com arma principal."
+      }
+    ],
+    "inventory": [
+      {
+        "id": "inv_gen_1",
+        "icon": "fa-khanda",
+        "name": "Espada Longa",
+        "qty": 1,
+        "slots": "1,5 kg",
+        "description": "Lâmina versátil (1d8 cortante)."
+      },
+      {
+        "id": "inv_gen_2",
+        "icon": "fa-fire-flame-curved",
+        "name": "Tocha",
+        "qty": 3,
+        "slots": "0,5 kg",
+        "description": "Queima por 1 hora iluminando 6 metros ao redor."
+      }
+    ],
+    "notes": "Anotações da aventura..."
+  }
+}

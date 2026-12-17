@@ -1,0 +1,149 @@
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #090d16;
+  font-family: 'Inter', sans-serif;
+  color: #f8fafc;
+}
+
+.font-rpg {
+  font-family: 'Cinzel', serif;
+}
+
+#canvas-container {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  touch-action: none;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Painéis translúcidos (Glassmorphism) */
+.glass-panel {
+  background: rgba(13, 19, 33, 0.86);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  box-shadow: 0 12px 35px -5px rgba(0, 0, 0, 0.65);
+}
+
+/* Barra de rolagem customizada */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.4);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.45);
+  border-radius: 9999px;
+}
+
+/* Botões de seleção de dado */
+.dice-btn {
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.dice-btn:active {
+  transform: scale(0.93);
+}
+.dice-btn.active {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  color: #0f172a;
+  border-color: #fde68a;
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.42);
+  font-weight: 800;
+}
+
+/* Botão principal de rolar */
+.roll-btn {
+  background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+  box-shadow: 0 6px 22px rgba(220, 38, 38, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transition: all 0.18s ease;
+}
+.roll-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 28px rgba(239, 68, 68, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.roll-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.97);
+}
+.roll-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Paleta de cores */
+.swatch-btn.active {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 2px #0f172a, 0 0 0 4px #f8fafc;
+}
+
+#custom-color-input {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  background-color: transparent;
+  border: none;
+  cursor: pointer;
+}
+#custom-color-input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+#custom-color-input::-webkit-color-swatch {
+  border-radius: 9999px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+}
+
+/* Botões de modo (Normal / Vantagem / Desvantagem) */
+.mode-btn {
+  transition: all 0.18s ease;
+}
+.mode-btn.active-normal {
+  background-color: rgba(51, 65, 85, 0.95);
+  color: #f8fafc;
+  border-color: rgba(148, 163, 184, 0.45);
+}
+.mode-btn.active-adv {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(5, 150, 105, 0.45));
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.65);
+}
+.mode-btn.active-dis {
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.28), rgba(225, 29, 72, 0.45));
+  color: #fda4af;
+  border-color: rgba(251, 113, 133, 0.65);
+}
+
+/* Recolhimento da barra inferior */
+#bottom-dock-wrapper {
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#bottom-dock-wrapper.dock-collapsed {
+  transform: translateY(calc(100% - 34px));
+}
+
+/* Animação do banner de resultado */
+@keyframes popIn {
+  0% { transform: scale(0.75); opacity: 0; }
+  70% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.pop-in {
+  animation: popIn 0.32s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}

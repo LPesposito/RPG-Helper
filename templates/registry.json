@@ -1,0 +1,6 @@
+{
+  "systems": [
+    "./templates/systems/ordem-paranormal.json",
+    "./templates/systems/sistema-livre.json"
+  ]
+}
